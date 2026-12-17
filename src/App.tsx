@@ -39,7 +39,7 @@ function useStored<T>(key:string, fallback:T){
   return [value,update] as const;
 }
 
-const defaultSession = { id: 'guest', name: 'Guest User', email: '', role: 'USER' as const, hospitalName: '' };
+const defaultSession = { id: 'user', name: 'User', email: '', role: 'USER' as const, hospitalName: '' };
 const daysSinceDonation = (d: Donor) => d.lastDonation ? Math.max(0, Math.floor((Date.now() - new Date(d.lastDonation).getTime()) / (24 * 3600 * 1000))) : 0;
 const reminderStage = (d: Donor) => { const days = daysSinceDonation(d); return days >= 90 ? 3 : days >= 60 ? 2 : days >= 30 ? 1 : 0; };
 
@@ -81,8 +81,9 @@ export default function App(){
     setProfileOpen(false);
     setMobileOpen(false);
     setView('home');
-    notify('Guest mode is active. Data is saved on this device.');
+    notify('You are signed out.');
   };
+  const openSignIn = () => { setSession(null); setProfileOpen(false); };
   const [donors,setDonors]=useStored<Donor[]>('bb_donors',seedDonors);
   const [requests,setRequests]=useStored<BloodRequest[]>('bb_requests',seedRequests);
   const [cases,setCases]=useStored<ThalassemiaCase[]>('bb_thal_cases',seedCases);
@@ -291,7 +292,7 @@ export default function App(){
             <div className="profile-wrap">
               <button className="session-chip" onClick={()=>setProfileOpen(v=>!v)} title="Open profile" aria-expanded={profileOpen}>
                 {activeSession?.role==='HOSPITAL'?<Building2 size={15}/>:<UserRound size={15}/>}
-                <span>{activeSession?.name || 'Account'}</span>
+                <span>{activeSession?.email ? activeSession.name : translate('User',language)}</span>
               </button>
               <AnimatePresence>
                 {profileOpen && (
@@ -301,10 +302,10 @@ export default function App(){
                       <div><strong>{activeSession?.name || 'Account'}</strong><span>{activeSession?.email || ''}</span></div>
                     </div>
                     <div className="profile-role" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:6}}>
-                      <span>{activeSession?.email ? (activeSession.role==='HOSPITAL'?translate('Hospital account',language):translate('User account',language)) : translate('Guest mode • saved on this device',language)}</span>
+                      <span>{activeSession?.email ? (activeSession.role==='HOSPITAL'?translate('Hospital account',language):translate('User account',language)) : translate('User account',language)}</span>
                     </div>
                     <div className="profile-language"><span>{translate('Page language',language)}</span><div>{(['en','te','hi'] as Language[]).map(option=><button type="button" role="radio" aria-checked={language===option} className={language===option?'active':''} key={option} onClick={()=>setLanguage(option)}>{languageNames[option]}</button>)}</div></div>
-                    <button className="profile-logout" onClick={handleLogout}><LogIn size={16}/> {translate('Switch to guest mode',language)}</button>
+                    <button className="profile-logout" onClick={activeSession?.email ? handleLogout : openSignIn}><LogIn size={16}/> {translate(activeSession?.email ? 'Sign out' : 'Sign in',language)}</button>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -442,7 +443,7 @@ function OverviewHome({session,onNavigate,donors,requests,cases,onVoiceRequest,l
         <span className="voice-person-live"><span/> READY TO HELP</span>
       </div>
       <div className="voice-home-copy"><span className="eyebrow">{tr('YOUR VOICE GUIDE')}</span><h2>{tr('Hi, I’m AIRA.')}</h2><p>{tr('I can walk you through an emergency blood request, one simple question at a time. Speak or type your answers, then review everything before sending.')}</p><div className="voice-home-meta"><span><Volume2 size={15}/>{tr('Female voice when available')}</span><span><Mic size={15}/>{tr('Speak or type')}</span></div></div>
-      <button className="voice-home-start" onClick={()=>setVoiceOpen(true)}><Mic size={19}/><span>{tr('Talk to AIRA')}</span><ArrowRight size={18}/></button>
+      <button type="button" className="voice-home-start" aria-haspopup="dialog" onClick={()=>setVoiceOpen(true)}><Mic size={19}/><span>{tr('Talk to AIRA')}</span><ArrowRight size={18}/></button>
     </section>
     <div className="quick-module-grid"><QuickModule icon={<CircleAlert/>} title="Blood Request" text="Create an urgent blood request and preview the exact recipient alert." meta={`${active} active request${active===1?'':'s'}`} onClick={()=>onNavigate('request')} primary/><QuickModule icon={<HandHeart/>} title="Become a Donor" text="Save blood group, contact, availability and alert preferences." meta={`${donors.length} donor profile${donors.length===1?'':'s'}`} onClick={()=>onNavigate('donor')}/><QuickModule icon={<Heart/>} title="Thalassemia Patients" text="Store verified transfusion requirements and notify opted-in support donors." meta={`${cases.length} stored requirement${cases.length===1?'':'s'}`} onClick={()=>{window.location.href='thalassemia-care.html'}}/><QuickModule icon={<Hospital/>} title="Hospital Information" text="Search a clear list of hospitals before selecting the hospital in a request." meta="Search directory" onClick={()=>onNavigate('hospitals')}/><QuickModule icon={<Clock3/>} title="Donation History" text="Record donations and review reminder status." meta="Donor Hub" onClick={()=>onNavigate('history')}/><QuickModule icon={<CalendarDays/>} title="Donation Camps" text="View upcoming blood donation drives and contact details." meta="Upcoming camps" onClick={()=>onNavigate('camps')}/></div>
     <section className="scroll-story"><span className="eyebrow">{tr('THE BLOOD BRIDGE IDEA')}</span><ScrollWordReveal>{tr('Fast action should feel clear, human, and trustworthy when every minute matters.')}</ScrollWordReveal><p>{tr('Scroll to reveal the workflow. Then flip a pathway card to see what happens behind the interface.')}</p></section>
