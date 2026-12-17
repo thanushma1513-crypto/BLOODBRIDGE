@@ -35,7 +35,7 @@ function useStored<T>(key:string, fallback:T){
   return [value,update] as const;
 }
 
-const defaultSession = null;
+const defaultSession = { id: 'guest', name: 'Guest User', email: '', role: 'USER' as const, hospitalName: '' };
 const daysSinceDonation = (d: Donor) => d.lastDonation ? Math.max(0, Math.floor((Date.now() - new Date(d.lastDonation).getTime()) / (24 * 3600 * 1000))) : 0;
 const reminderStage = (d: Donor) => { const days = daysSinceDonation(d); return days >= 90 ? 3 : days >= 60 ? 2 : days >= 30 ? 1 : 0; };
 
@@ -53,6 +53,7 @@ export default function App(){
   useEffect(() => {
     restoreSession().then((saved) => {
       if (saved) setSession({ id: saved.uid, name: saved.displayName, email: saved.email, role: saved.role, hospitalName: saved.hospitalName });
+      else setSession(defaultSession);
       setAuthReady(true);
     });
   }, []);
@@ -66,11 +67,11 @@ export default function App(){
 
   const handleLogout = async () => {
     signOutFirebase();
-    setSession(null);
+    setSession(defaultSession);
     setProfileOpen(false);
     setMobileOpen(false);
     setView('home');
-    notify('You have been signed out.');
+    notify('Guest mode is active. Data is saved on this device.');
   };
   const [donors,setDonors]=useStored<Donor[]>('bb_donors',seedDonors);
   const [requests,setRequests]=useStored<BloodRequest[]>('bb_requests',seedRequests);
@@ -287,9 +288,9 @@ export default function App(){
                       <div><strong>{activeSession?.name || 'Account'}</strong><span>{activeSession?.email || ''}</span></div>
                     </div>
                     <div className="profile-role" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:6}}>
-                      <span>{activeSession?.role==='HOSPITAL'?'Hospital account':'User account'}</span>
+                      <span>{activeSession?.email ? (activeSession.role==='HOSPITAL'?'Hospital account':'User account') : 'Guest mode • saved on this device'}</span>
                     </div>
-                    <button className="profile-logout" onClick={handleLogout}><LogIn size={16}/> Reset Session</button>
+                    <button className="profile-logout" onClick={handleLogout}><LogIn size={16}/> Switch to guest mode</button>
                   </motion.div>
                 )}
               </AnimatePresence>
