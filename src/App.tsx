@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Bell, CalendarDays, ChevronLeft, ChevronRight, Clock3, Droplets, Heart, Hospital, LayoutDashboard, Menu, MessageCircle, ShieldCheck, Sparkles, Users, X, ArrowRight, CheckCircle2, CircleAlert, HandHeart, Database, Building2, ClipboardList, Activity, Phone, LogIn, Plus, Search, LockKeyhole, ScanLine, UserRound, KeyRound, MapPin, Mail, Mic } from 'lucide-react';
+import { Bell, CalendarDays, ChevronLeft, ChevronRight, Clock3, Droplets, Heart, Hospital, LayoutDashboard, Menu, MessageCircle, ShieldCheck, Sparkles, Users, X, ArrowRight, CheckCircle2, CircleAlert, HandHeart, Database, Building2, ClipboardList, Activity, Phone, LogIn, Plus, Search, LockKeyhole, ScanLine, UserRound, KeyRound, MapPin, Mail, Mic, Volume2 } from 'lucide-react';
 import type { BloodGroup, BloodRequest, Camp, Donation, Donor, ThalassemiaCase, View } from './types';
 import { api } from './api';
 import { authenticate, firebaseIsConfigured, restoreSession, signOutFirebase } from './firebase';
