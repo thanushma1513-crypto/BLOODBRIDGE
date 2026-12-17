@@ -392,7 +392,7 @@ function LoginScreen({onLogin,error,firebaseConfigured}:{onLogin:(p:{role:'USER'
         {error&&<div className="login-error"><CircleAlert size={16}/>{error}</div>}
         <button className="button-submit login-submit" type="submit" disabled={busy||!firebaseConfigured}>{busy?<><ThreeBodyLoader/><span>Connecting securely…</span></>:<><LogIn size={17}/>{createAccount?'Create account':role==='HOSPITAL'?'Enter Hospital Portal':'Enter User Portal'}<ArrowRight size={17}/></>}</button>
       </form>
-      {firebaseConfigured?<div className="login-note"><KeyRound size={15}/><span>Your account is authenticated by Firebase. Profile details are stored securely in Firestore.</span></div>:<div className="login-error"><CircleAlert size={16}/> Firebase is not configured yet. Add VITE_FIREBASE_API_KEY and VITE_FIREBASE_PROJECT_ID in .env.local.</div>}
+      {firebaseConfigured?<div className="login-note"><KeyRound size={15}/><span>Your account is authenticated by Firebase. Profile details are stored securely in Firestore.</span></div>:<div className="login-error"><CircleAlert size={16}/><span>Sign-in is not connected yet. The site owner must add the Firebase Web API key and project ID as GitHub Actions variables, and enable Email/Password sign-in in Firebase.</span></div>}
       <button type="button" className="login-mode-toggle" onClick={()=>{setCreateAccount(v=>!v);setName('');setPhone('')}}>{createAccount?'Already registered? Sign in':'New to Blood Bridge? Create an account'}</button>
     </div>
   </div>
