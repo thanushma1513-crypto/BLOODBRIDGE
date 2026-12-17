@@ -36,9 +36,23 @@ export default function VoiceAssistant({ onComplete, onClose }: { onComplete: (d
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-IN'; utterance.rate = 0.9;
+    const voices = window.speechSynthesis.getVoices();
+    const feminine = /female|zira|heera|lekha|kalpana|swara|priya|neerja|susan|aria|jenny|samantha|karen|moira|tessa|veena|siri/i;
+    const englishIndia = voices.filter(voice => voice.lang.toLowerCase().startsWith('en-in'));
+    const selected = englishIndia.find(voice => feminine.test(voice.name))
+      || voices.find(voice => voice.lang.toLowerCase().startsWith('en') && feminine.test(voice.name))
+      || englishIndia[0]
+      || voices.find(voice => voice.lang.toLowerCase().startsWith('en'));
+    if (selected) { utterance.voice = selected; utterance.lang = selected.lang; }
+    else utterance.lang = 'en-IN';
+    utterance.rate = 0.91; utterance.pitch = 1.08;
     window.speechSynthesis.speak(utterance);
   };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => speak(question.prompt), 300);
+    return () => window.clearTimeout(timer);
+  }, [step]);
 
   const startListening = () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -76,7 +90,7 @@ export default function VoiceAssistant({ onComplete, onClose }: { onComplete: (d
       <button className="voice-close" onClick={onClose} aria-label="Close voice assistant"><X size={20}/></button>
       <span className="voice-badge"><Bot size={16}/> BLOOD BRIDGE VOICE GUIDE</span>
       <h2 id="voice-title">Let’s make an emergency request.</h2>
-      <p className="voice-intro">I’ll ask a few simple questions. You can speak or type. You’ll review the request before sending it.</p>
+      <p className="voice-intro">I’m Mira. I’ll speak each question in a female voice when your device has one. You can speak or type your answers, then review the request before sending it.</p>
       <div className="voice-progress"><span style={{ width: `${((step + 1) / questions.length) * 100}%` }}/></div>
       <div className="voice-step">QUESTION {step + 1} OF {questions.length}</div>
       <div className="voice-question">{question.prompt}</div>
