@@ -282,10 +282,6 @@ export default function App(){
   </div><LoginScreen onLogin={handleLogin} error={loginError} firebaseConfigured={firebaseIsConfigured()}/></div></LanguageContext.Provider>;
 
   return <LanguageContext.Provider value={language}><div className="app-shell">
-    <div className="global-language-menu">
-      <button className="language-menu-trigger" aria-label={translate('Language options',language)} aria-expanded={languageMenuOpen} onClick={()=>setLanguageMenuOpen(open=>!open)}><MoreVertical size={22}/></button>
-      {languageMenuOpen && <div className="language-menu-panel" role="menu"><strong>{translate('Page language',language)}</strong>{(['en','te','hi'] as Language[]).map(option=><button role="menuitemradio" aria-checked={language===option} key={option} onClick={()=>{setLanguage(option);setLanguageMenuOpen(false)}}>{languageNames[option]}{language===option&&<Check size={15}/>}</button>)}</div>}
-    </div>
     {view==='home' && <header className="site-header">
       <div className="topbar">
         <div className="nav-wrap">
@@ -307,6 +303,7 @@ export default function App(){
                     <div className="profile-role" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:6}}>
                       <span>{activeSession?.email ? (activeSession.role==='HOSPITAL'?translate('Hospital account',language):translate('User account',language)) : translate('Guest mode • saved on this device',language)}</span>
                     </div>
+                    <div className="profile-language"><span>{translate('Page language',language)}</span><div>{(['en','te','hi'] as Language[]).map(option=><button type="button" role="radio" aria-checked={language===option} className={language===option?'active':''} key={option} onClick={()=>setLanguage(option)}>{languageNames[option]}</button>)}</div></div>
                     <button className="profile-logout" onClick={handleLogout}><LogIn size={16}/> {translate('Switch to guest mode',language)}</button>
                   </motion.div>
                 )}
@@ -481,7 +478,7 @@ function Home({onNavigate,donors,requests,reminders,onAlert}:{onNavigate:(v:View
     <section className="split-section"><div className="panel dark-panel"><div className="panel-kicker">EMERGENCY DISPATCH</div><h2>Blood-group based alerts.<br/><span>No radius chasing.</span></h2><p>When a B+ request is submitted, the prototype identifies B+ donors who have opted into emergency alerts. Location is not used as the matching rule.</p><button className="ghost-light" onClick={onAlert}>Preview an alert <ArrowRight size={16}/></button></div><div className="panel timeline"><div className="timeline-item"><b>01</b><div><strong>Request</strong><p>Hospital or requester enters the emergency details.</p></div></div><div className="timeline-item"><b>02</b><div><strong>Match</strong><p>Only the requested blood group + opted-in donors are selected.</p></div></div><div className="timeline-item"><b>03</b><div><strong>Respond</strong><p>Donors can indicate that they can help.</p></div></div><div className="timeline-item"><b>04</b><div><strong>Verify</strong><p>Partner blood banks can verify donations and records.</p></div></div></div></section>
     <section className="section testimonial-section"><SectionHead kicker="REAL-WORLD WORKFLOW" title="A human-centred network, not another noisy dashboard" text="The interface keeps urgent actions prominent and supporting data organised."/><div className="coverflow"><button className="cover-arrow" onClick={()=>setSlide((slide+2)%3)}><ChevronLeft/></button>{testimonials.map((t,i)=><motion.article key={i} className={i===slide?'quote-card active':'quote-card'} animate={{x:(i-slide)*24,scale:i===slide?1:.91,opacity:i===slide?1:.48,rotateY:(i-slide)*-12}} transition={{type:'spring',stiffness:180,damping:20}}><Sparkles size={19}/><blockquote>{t[0]}</blockquote><small>{t[1]}</small></motion.article>)}<button className="cover-arrow" onClick={()=>setSlide((slide+1)%3)}><ChevronRight/></button></div><div className="dots">{[0,1,2].map(i=><button key={i} className={i===slide?'dot active':'dot'} onClick={()=>setSlide(i)}/>)}</div></section>
     <section className="cta-band"><div><span className="eyebrow">BLOOD BRIDGE</span><h2>Make the next request easier to answer.</h2></div><button className="primary" onClick={()=>onNavigate('request')}>Start an emergency request <ArrowRight/></button></section>
-    {voiceOpen && <VoiceAssistant language={language} onClose={()=>setVoiceOpen(false)} onComplete={draft=>{setVoiceOpen(false);onVoiceRequest(draft)}}/>}
+    {voiceOpen && <VoiceAssistant language={language} onLanguageDetected={setLanguage} onClose={()=>setVoiceOpen(false)} onComplete={draft=>{setVoiceOpen(false);onVoiceRequest(draft)}}/>}
   </motion.div>
 }
 function Metric({value,label}:{value:number;label:string}){return <motion.div className="metric" initial={{opacity:0,y:10}} whileInView={{opacity:1,y:0}} viewport={{once:true}}><strong>{value}</strong><span>{label}</span></motion.div>}

@@ -83,6 +83,7 @@ body{background:transparent}
 .profile-popover-head strong{display:block;color:#2d2524;font-size:12px;line-height:1.3}
 .profile-popover-head span{display:block;color:#8b7c78;font-size:9px;margin-top:3px;max-width:175px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .profile-role{margin:11px 2px;font-size:9px;letter-spacing:.1em;text-transform:uppercase;font-weight:900;color:#9b6f72}
+.profile-language{padding:3px 2px 12px;margin-bottom:10px;border-bottom:1px solid #eee5e1}.profile-language>span{display:block;margin:0 0 8px;color:#796966;font-size:10px;font-weight:800}.profile-language>div{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.profile-language button{padding:8px 4px;border:1px solid #eadedb;border-radius:9px;background:#fff;color:#514442;font-size:10px;font-weight:750;cursor:pointer}.profile-language button.active{border-color:#c45b6d;background:#fff1f2;color:#a71931}
 .profile-logout{width:100%;height:40px;border:1px solid #efd4d7;background:#fff5f6;color:#a71931;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:11px;font-weight:900;cursor:pointer;transition:.2s ease}
 .profile-logout:hover{background:#a71931;color:#fff;border-color:#a71931;transform:translateY(-1px)}
 @media(max-width:640px){.profile-popover{right:-8px;width:250px}.session-chip span{display:block;max-width:90px}.session-chip{width:auto;padding:0 11px;justify-content:flex-start}}

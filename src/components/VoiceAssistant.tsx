@@ -44,7 +44,7 @@ const questions: Record<Language, { key: keyof VoiceRequestDraft; label: string;
   ],
 };
 
-export default function VoiceAssistant({ onComplete, onClose, language }: { onComplete: (draft: VoiceRequestDraft) => void; onClose: () => void; language: Language }) {
+export default function VoiceAssistant({ onComplete, onClose, language, onLanguageDetected }: { onComplete: (draft: VoiceRequestDraft) => void; onClose: () => void; language: Language; onLanguageDetected: (language: Language) => void }) {
   const [draft, setDraft] = useState(emptyDraft);
   const [step, setStep] = useState(0);
   const [listening, setListening] = useState(false);
@@ -56,16 +56,16 @@ export default function VoiceAssistant({ onComplete, onClose, language }: { onCo
 
   useEffect(() => () => { recognition.current?.stop(); window.speechSynthesis?.cancel(); }, []);
 
-  const speak = (text: string) => {
+  const speak = (text: string, spokenLanguage: Language = language) => {
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     const voices = window.speechSynthesis.getVoices();
     const feminine = /female|zira|heera|lekha|kalpana|swara|priya|neerja|susan|aria|jenny|samantha|karen|moira|tessa|veena|siri/i;
-    const languageTag = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' }[language];
+    const languageTag = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' }[spokenLanguage];
     const localVoices = voices.filter(voice => voice.lang.toLowerCase().startsWith(languageTag.toLowerCase().slice(0, 2)));
     const selected = localVoices.find(voice => feminine.test(voice.name))
-      || localVoices.find(voice => language === 'te' ? /female|veena|lekha|kalpana|swara/i.test(voice.name) : feminine.test(voice.name))
+      || localVoices.find(voice => spokenLanguage === 'te' ? /female|veena|lekha|kalpana|swara/i.test(voice.name) : feminine.test(voice.name))
       || localVoices[0];
     if (selected) { utterance.voice = selected; utterance.lang = selected.lang; }
     else utterance.lang = languageTag;
@@ -87,7 +87,13 @@ export default function VoiceAssistant({ onComplete, onClose, language }: { onCo
     current.onstart = () => { setListening(true); setMessage(tr('Listening… speak now.')); };
     current.onresult = (event: any) => {
       const transcript = String(event.results?.[0]?.[0]?.transcript || '').trim();
-      if (transcript) { setDraft(previous => ({ ...previous, [question.key]: transcript })); setMessage(`${tr('Heard:')} “${transcript}”`); speak(language === 'te' ? 'విన్నాను. ధన్యవాదాలు. కొనసాగించడానికి బటన్ నొక్కండి.' : language === 'hi' ? 'मैंने सुन लिया। धन्यवाद। आगे बढ़ने के लिए बटन दबाएँ।' : 'I heard you. Thank you. Press continue when you are ready.'); }
+      if (transcript) {
+        const detected: Language = /[\u0C00-\u0C7F]/.test(transcript) ? 'te' : /[\u0900-\u097F]/.test(transcript) ? 'hi' : language;
+        onLanguageDetected(detected);
+        setDraft(previous => ({ ...previous, [question.key]: transcript }));
+        setMessage(`${translate('Heard:', detected)} “${transcript}”`);
+        speak(detected === 'te' ? 'విన్నాను. ధన్యవాదాలు. కొనసాగించడానికి బటన్ నొక్కండి.' : detected === 'hi' ? 'मैंने सुन लिया। धन्यवाद। आगे बढ़ने के लिए बटन दबाएँ।' : 'I heard you. Thank you. Press continue when you are ready.', detected);
+      }
     };
     current.onerror = () => { setMessage(tr('I could not hear that clearly. Please try again or type your answer.')); speak(language === 'te' ? 'క్షమించండి, స్పష్టంగా వినిపించలేదు. మళ్లీ ప్రయత్నించండి లేదా టైప్ చేయండి.' : language === 'hi' ? 'माफ़ कीजिए, मैं साफ़ नहीं सुन पाई। फिर से बोलें या टाइप करें।' : 'Sorry, I could not hear clearly. Please try again or type your answer.'); };
     current.onend = () => setListening(false);
@@ -115,6 +121,7 @@ export default function VoiceAssistant({ onComplete, onClose, language }: { onCo
       <span className="voice-badge"><Bot size={16}/> BLOOD BRIDGE • AIRA</span>
       <h2 id="voice-title">{tr('Let’s make an emergency request.')}</h2>
       <p className="voice-intro">{tr('I’m AIRA. I’ll speak each question in a female voice when your device has one. You can speak or type your answers, then review the request before sending it.')}</p>
+      <p className="voice-language-hint">{tr('Speak English, Telugu, or Hindi. AIRA will follow the language it recognizes.')}</p>
       <div className="voice-progress"><span style={{ width: `${((step + 1) / questions.length) * 100}%` }}/></div>
       <div className="voice-step">{language === 'te' ? `ప్రశ్న ${step + 1} / ${questions.length}` : language === 'hi' ? `सवाल ${step + 1} / ${questions.length}` : `QUESTION ${step + 1} OF ${questions.length}`}</div>
       <div className="voice-question">{question.prompt}</div>
