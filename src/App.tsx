@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Bell, CalendarDays, ChevronLeft, ChevronRight, Clock3, Droplets, Heart, Hospital, LayoutDashboard, Menu, MessageCircle, ShieldCheck, Sparkles, Users, X, ArrowRight, CheckCircle2, CircleAlert, HandHeart, Database, Building2, ClipboardList, Activity, Phone, LogIn, Plus, Search, LockKeyhole, ScanLine, UserRound, KeyRound, MapPin, Mail } from 'lucide-react';
+import { Bell, CalendarDays, ChevronLeft, ChevronRight, Clock3, Droplets, Heart, Hospital, LayoutDashboard, Menu, MessageCircle, ShieldCheck, Sparkles, Users, X, ArrowRight, CheckCircle2, CircleAlert, HandHeart, Database, Building2, ClipboardList, Activity, Phone, LogIn, Plus, Search, LockKeyhole, ScanLine, UserRound, KeyRound, MapPin, Mail, Mic } from 'lucide-react';
 import type { BloodGroup, BloodRequest, Camp, Donation, Donor, ThalassemiaCase, View } from './types';
 import { api } from './api';
+import { authenticate, firebaseIsConfigured, restoreSession, signOutFirebase } from './firebase';
 import AnimatedHeaderBackground from './components/AnimatedHeaderBackground';
 import ScrollWordReveal from './components/ScrollWordReveal';
 import SmoothDrawer from './components/SmoothDrawer';
 import CardFlip from './components/CardFlip';
+import VoiceAssistant, { type VoiceRequestDraft } from './components/VoiceAssistant';
 
 const BG: BloodGroup[] = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
 const now = () => new Date().toISOString();
@@ -33,18 +35,27 @@ function useStored<T>(key:string, fallback:T){
   return [value,update] as const;
 }
 
-const defaultSession = { id: 'u1', name: 'LifeSaver Volunteer', email: 'volunteer@bloodbridge.local', role: 'USER', hospitalName: '' };
+const defaultSession = null;
 const daysSinceDonation = (d: Donor) => d.lastDonation ? Math.max(0, Math.floor((Date.now() - new Date(d.lastDonation).getTime()) / (24 * 3600 * 1000))) : 0;
 const reminderStage = (d: Donor) => { const days = daysSinceDonation(d); return days >= 90 ? 3 : days >= 60 ? 2 : days >= 30 ? 1 : 0; };
 
 export default function App(){
   const [view,setView]=useState<View>('home');
   const [pageLoading,setPageLoading]=useState(false);
-  const [session,setSession]=useStored<any>('bb_session', defaultSession);
+  const [session,setSession]=useState<any>(null);
+  const [authReady,setAuthReady]=useState(false);
   const [loginError,setLoginError]=useState('');
   const [mobileOpen,setMobileOpen]=useState(false);
   const [profileOpen,setProfileOpen]=useState(false);
+  const [voiceDraft,setVoiceDraft]=useState<VoiceRequestDraft|null>(null);
   const activeSession = session || defaultSession;
+
+  useEffect(() => {
+    restoreSession().then((saved) => {
+      if (saved) setSession({ id: saved.uid, name: saved.displayName, email: saved.email, role: saved.role, hospitalName: saved.hospitalName });
+      setAuthReady(true);
+    });
+  }, []);
 
   useEffect(() => {
     if (view === 'home') { setPageLoading(false); return; }
@@ -54,12 +65,12 @@ export default function App(){
   }, [view]);
 
   const handleLogout = async () => {
-    try { await api('/api/logout',{method:'POST'}); } catch {}
-    setSession(defaultSession);
+    signOutFirebase();
+    setSession(null);
     setProfileOpen(false);
     setMobileOpen(false);
     setView('home');
-    notify('Reset to default volunteer access.');
+    notify('You have been signed out.');
   };
   const [donors,setDonors]=useStored<Donor[]>('bb_donors',seedDonors);
   const [requests,setRequests]=useStored<BloodRequest[]>('bb_requests',seedRequests);
@@ -72,6 +83,18 @@ export default function App(){
   const [dispatchLog,setDispatchLog]=useStored<any[]>('bb_dispatch_log',[]);
   const [toast,setToast]=useState('');
   const notify=(m:string)=>{setToast(m);window.setTimeout(()=>setToast(''),3600)};
+
+  const handleLogin = async (input: { role: 'USER'|'HOSPITAL'; email: string; password: string; name: string; hospitalName: string; phone: string; createAccount: boolean }) => {
+    setLoginError('');
+    try {
+      const user = await authenticate({ ...input, displayName: input.name });
+      setSession({ id: user.uid, name: user.displayName, email: user.email, role: user.role, hospitalName: user.hospitalName, phone: input.phone });
+      setView('home');
+      notify(input.createAccount ? 'Your Blood Bridge account is ready.' : 'Welcome back to Blood Bridge.');
+    } catch (error: any) {
+      setLoginError(error?.message || 'Unable to sign in. Please try again.');
+    }
+  };
 
   // Recipient-side prototype channel: another open Blood Bridge tab can receive the
   // same persisted alert without requiring the sender tab to be the recipient.
@@ -241,6 +264,9 @@ export default function App(){
     notify(`Switched to ${targetRole === 'HOSPITAL' ? 'Hospital' : 'User'} view`);
   };
 
+  if (!authReady) return <div className="auth-loading" aria-label="Loading secure session"><span className="brand-mark"><Droplets size={22}/></span><p>Restoring secure session…</p></div>;
+  if (!session) return <LoginScreen onLogin={handleLogin} error={loginError} firebaseConfigured={firebaseIsConfigured()}/>;
+
   return <div className="app-shell">
     {view==='home' && <header className="site-header">
       <div className="topbar">
@@ -262,9 +288,6 @@ export default function App(){
                     </div>
                     <div className="profile-role" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:6}}>
                       <span>{activeSession?.role==='HOSPITAL'?'Hospital account':'User account'}</span>
-                      <button style={{border:'none',background:'#f0e6e7',color:'#a71931',fontSize:'10px',fontWeight:700,padding:'3px 8px',borderRadius:'6px',cursor:'pointer'}} onClick={()=>handleRoleToggle(activeSession?.role==='HOSPITAL'?'USER':'HOSPITAL')}>
-                        Switch to {activeSession?.role==='HOSPITAL'?'User':'Hospital'}
-                      </button>
                     </div>
                     <button className="profile-logout" onClick={handleLogout}><LogIn size={16}/> Reset Session</button>
                   </motion.div>
@@ -328,8 +351,8 @@ export default function App(){
 
     <main>
       <AnimatePresence mode="wait">
-        {view==='home' && <OverviewHome session={session} onNavigate={setView} donors={donors} requests={requests} cases={cases}/>}
-        {view!=='home' && <div className={`module-page module-${view}`}><div className="module-blood-art" aria-hidden="true"><span className="blood-drop drop-one"/><span className="blood-drop drop-two"/><span className="blood-cross cross-one"/><span className="blood-pulse"/><span className="blood-orb orb-one"/><span className="blood-orb orb-two"/></div><div className="module-topbar"><button className="module-home-back" onClick={()=>setView('home')}><ChevronLeft size={17}/> Back to Home</button><span className="module-topline">BLOOD BRIDGE • MODULE</span></div>{view==='request' && <RequestPage onSubmit={submitRequest} onBack={()=>setView('home')}/>}
+        {view==='home' && <OverviewHome session={session} onNavigate={nextView=>{if(nextView==='request')setVoiceDraft(null);setView(nextView)}} donors={donors} requests={requests} cases={cases} onVoiceRequest={draft=>{setVoiceDraft(draft);setView('request')}}/>}
+        {view!=='home' && <div className={`module-page module-${view}`}><div className="module-blood-art" aria-hidden="true"><span className="blood-drop drop-one"/><span className="blood-drop drop-two"/><span className="blood-cross cross-one"/><span className="blood-pulse"/><span className="blood-orb orb-one"/><span className="blood-orb orb-two"/></div><div className="module-topbar"><button className="module-home-back" onClick={()=>setView('home')}><ChevronLeft size={17}/> Back to Home</button><span className="module-topline">BLOOD BRIDGE • MODULE</span></div>{view==='request' && <RequestPage key={voiceDraft?.requesterName || 'request'} initialDraft={voiceDraft} onSubmit={submitRequest} onBack={()=>setView('home')}/>}
         {view==='donor' && <DonorPage onSubmit={submitDonor} onBack={()=>setView('home')}/>} 
         {view==='thalassemia' && <ThalassemiaPage cases={cases} onSubmit={submitCase} onBack={()=>setView('home')}/>} 
         {view==='hospitals' && <HospitalsPage onBack={()=>setView('home')}/>}
@@ -349,35 +372,39 @@ export default function App(){
 }
 
 
-function LoginScreen({onLogin,error}:{onLogin:(p:{role:'USER'|'HOSPITAL';email:string;password:string;name:string;hospitalName:string})=>void;error:string}){
+function LoginScreen({onLogin,error,firebaseConfigured}:{onLogin:(p:{role:'USER'|'HOSPITAL';email:string;password:string;name:string;hospitalName:string;phone:string;createAccount:boolean})=>void;error:string;firebaseConfigured:boolean}){
   const [role,setRole]=useState<'USER'|'HOSPITAL'>('USER');
   const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [name,setName]=useState(''); const [hospitalName,setHospitalName]=useState('');
+  const [phone,setPhone]=useState(''); const [createAccount,setCreateAccount]=useState(false);
   const [busy,setBusy]=useState(false);
-  const submit=(e:React.FormEvent)=>{e.preventDefault();if(busy)return;setBusy(true);onLogin({role,email,password,name,hospitalName});window.setTimeout(()=>setBusy(false),900)};
+  const submit=(e:React.FormEvent)=>{e.preventDefault();if(busy)return;setBusy(true);void onLogin({role,email,password,name,hospitalName,phone,createAccount});window.setTimeout(()=>setBusy(false),1200)};
   return <div className="login-screen">
     <div className="login-visual"><div className="login-orbit one"/><div className="login-orbit two"/><div className="login-drop"><Droplets size={58}/></div><span className="login-live"><span/> LIVE EMERGENCY NETWORK</span><h1>Connect.<br/><em>Alert.</em><br/>Save Lives.</h1><p>Blood Bridge connects people who need blood with opted-in donors, hospitals and Thalassemia support centres.</p><div className="login-points"><span><ShieldCheck size={15}/> Consent-first alerts</span><span><Database size={15}/> Persistent records</span><span><Hospital size={15}/> Hospital-ready workflow</span></div></div>
     <div className="login-panel">
       <div className="login-brand"><span className="brand-mark"><Droplets size={21}/></span><div><strong>BLOOD<span>BRIDGE</span></strong><small>Emergency blood support network</small></div></div>
-      <div className="login-heading"><span>WELCOME BACK</span><h2>Choose your access.</h2><p>User and hospital accounts have separate entry forms.</p></div>
+      <div className="login-heading"><span>{createAccount?'CREATE YOUR ACCOUNT':'WELCOME BACK'}</span><h2>{createAccount?'Join Blood Bridge.':'Choose your access.'}</h2><p>Secure sign-in powered by Firebase Authentication.</p></div>
       <div className="role-switch"><button type="button" className={role==='USER'?'active':''} onClick={()=>{setRole('USER');setEmail('');setPassword('');setName('');setHospitalName('')}}><UserRound size={17}/> User Login</button><button type="button" className={role==='HOSPITAL'?'active':''} onClick={()=>{setRole('HOSPITAL');setEmail('');setPassword('')}}><Building2 size={17}/> Hospital Login</button></div>
       <form className="form login-form" onSubmit={submit}>
-        {role==='USER'?<><div className="flex-column"><label>Your name</label><div className="inputForm"><UserRound size={17}/><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="Enter your name" required /></div></div><div className="flex-column"><label>Email</label><div className="inputForm"><Mail size={17}/><input className="input" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com" required /></div></div></>:<><div className="flex-column"><label>Hospital / organisation</label><div className="inputForm"><Building2 size={17}/><input className="input" value={hospitalName} onChange={e=>setHospitalName(e.target.value)} placeholder="Enter hospital name" required /></div></div><div className="flex-column"><label>Official email</label><div className="inputForm"><Mail size={17}/><input className="input" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="hospital@example.com" required /></div></div></>}
+        {role==='USER'?<>{createAccount&&<div className="flex-column"><label>Your name</label><div className="inputForm"><UserRound size={17}/><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="Enter your name" required /></div></div>}<div className="flex-column"><label>Email</label><div className="inputForm"><Mail size={17}/><input className="input" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com" required /></div></div></>:<>{createAccount&&<div className="flex-column"><label>Hospital / organisation</label><div className="inputForm"><Building2 size={17}/><input className="input" value={hospitalName} onChange={e=>setHospitalName(e.target.value)} placeholder="Enter hospital name" required /></div></div>}<div className="flex-column"><label>Official email</label><div className="inputForm"><Mail size={17}/><input className="input" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="hospital@example.com" required /></div></div></>}
+        {createAccount&&<div className="flex-column"><label>Phone number</label><div className="inputForm"><Phone size={17}/><input className="input" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Contact number" required /></div></div>}
         <div className="flex-column"><label>Password</label><div className="inputForm"><LockKeyhole size={17}/><input className="input" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter password" required /></div></div>
         <div className="flex-row"><label className="remember-row"><input type="checkbox" defaultChecked/><span>Remember me</span></label><span className="span">Secure access</span></div>
         {error&&<div className="login-error"><CircleAlert size={16}/>{error}</div>}
-        <button className="button-submit login-submit" type="submit" disabled={busy}>{busy?<><ThreeBodyLoader/><span>Opening secure portal…</span></>:<><LogIn size={17}/>{role==='HOSPITAL'?'Enter Hospital Portal':'Enter User Portal'}<ArrowRight size={17}/></>}</button>
+        <button className="button-submit login-submit" type="submit" disabled={busy||!firebaseConfigured}>{busy?<><ThreeBodyLoader/><span>Connecting securely…</span></>:<><LogIn size={17}/>{createAccount?'Create account':role==='HOSPITAL'?'Enter Hospital Portal':'Enter User Portal'}<ArrowRight size={17}/></>}</button>
       </form>
-      <div className="login-note"><KeyRound size={15}/><span>For this prototype, if the Flask backend is unavailable, a demo session opens locally. Production login should always use the backend authentication flow.</span></div>
+      {firebaseConfigured?<div className="login-note"><KeyRound size={15}/><span>Your account is authenticated by Firebase. Profile details are stored securely in Firestore.</span></div>:<div className="login-error"><CircleAlert size={16}/> Firebase is not configured yet. Add VITE_FIREBASE_API_KEY and VITE_FIREBASE_PROJECT_ID in .env.local.</div>}
+      <button type="button" className="login-mode-toggle" onClick={()=>{setCreateAccount(v=>!v);setName('');setPhone('')}}>{createAccount?'Already registered? Sign in':'New to Blood Bridge? Create an account'}</button>
     </div>
   </div>
 }
 
 function ThreeBodyLoader(){return <span className="three-body" aria-label="Loading"><span className="three-body__dot"/><span className="three-body__dot"/><span className="three-body__dot"/></span>}
 
-function OverviewHome({session,onNavigate,donors,requests,cases}:{session:any;onNavigate:(v:View)=>void;donors:Donor[];requests:BloodRequest[];cases:ThalassemiaCase[]}){
+function OverviewHome({session,onNavigate,donors,requests,cases,onVoiceRequest}:{session:any;onNavigate:(v:View)=>void;donors:Donor[];requests:BloodRequest[];cases:ThalassemiaCase[];onVoiceRequest:(draft:VoiceRequestDraft)=>void}){
+  const [voiceOpen,setVoiceOpen]=useState(false);
   const active=requests.filter(r=>r.status==='ACTIVE').length;
   return <motion.div className="overview-home" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}}>
-    <div className="overview-strip"><div className="overview-punchline"><span className="eyebrow">BLOOD BRIDGE</span><h2>A Faster Connection When Every Moment Matters</h2></div><div className="overview-strip-actions"><div className="overview-badge"><ShieldCheck/><b>{session?.role==='HOSPITAL'?'Verified workflow ready':'Emergency alerts ready'}</b></div><SmoothDrawer onRequest={()=>onNavigate('request')} onDonor={()=>onNavigate('donor')}/></div></div>
+    <div className="overview-strip"><div className="overview-punchline"><span className="eyebrow">BLOOD BRIDGE</span><h2>A Faster Connection When Every Moment Matters</h2></div><div className="overview-strip-actions"><div className="overview-badge"><ShieldCheck/><b>{session?.role==='HOSPITAL'?'Verified workflow ready':'Emergency alerts ready'}</b></div><button className="voice-launch home-voice-launch" onClick={()=>setVoiceOpen(true)}><span><Mic size={19}/></span><span><b>Talk me through it</b><small>Voice guided emergency request</small></span><ArrowRight size={17}/></button><SmoothDrawer onRequest={()=>onNavigate('request')} onDonor={()=>onNavigate('donor')}/></div></div>
     <div className="quick-module-grid"><QuickModule icon={<CircleAlert/>} title="Blood Request" text="Create an urgent blood request and preview the exact recipient alert." meta={`${active} active request${active===1?'':'s'}`} onClick={()=>onNavigate('request')} primary/><QuickModule icon={<HandHeart/>} title="Become a Donor" text="Save blood group, contact, availability and alert preferences." meta={`${donors.length} donor profile${donors.length===1?'':'s'}`} onClick={()=>onNavigate('donor')}/><QuickModule icon={<Heart/>} title="Thalassemia Patients" text="Store verified transfusion requirements and notify opted-in support donors." meta={`${cases.length} stored requirement${cases.length===1?'':'s'}`} onClick={()=>{window.location.href='thalassemia-care.html'}}/><QuickModule icon={<Hospital/>} title="Hospital Information" text="Search a clear list of hospitals before selecting the hospital in a request." meta="Search directory" onClick={()=>onNavigate('hospitals')}/><QuickModule icon={<Clock3/>} title="Donation History" text="Record donations and review reminder status." meta="Donor Hub" onClick={()=>onNavigate('history')}/><QuickModule icon={<CalendarDays/>} title="Donation Camps" text="View upcoming blood donation drives and contact details." meta="Upcoming camps" onClick={()=>onNavigate('camps')}/></div>
     <section className="scroll-story"><span className="eyebrow">THE BLOOD BRIDGE IDEA</span><ScrollWordReveal>Fast action should feel clear, human, and trustworthy when every minute matters.</ScrollWordReveal><p>Scroll to reveal the workflow. Then flip a pathway card to see what happens behind the interface.</p></section>
     <section className="flip-pathways"><div className="section-head compact-head"><span>CORE PATHWAYS</span><h2>Three experiences. One connected network.</h2><p>Hover a card on desktop or tap it on mobile to reveal the operational details.</p></div><div className="flip-grid"><CardFlip icon="blood" title="Emergency blood request" subtitle="Create → save → alert matching donors" description="Capture the patient and hospital requirement, save the request, then show the exact blood-group alert sent to opted-in recipients." features={["Patient + condition details","Blood-group matching","Recipient notification preview"]} onOpen={()=>onNavigate('request')}/><CardFlip icon="donor" title="Become a donor" subtitle="Profile → preferences → reminders" description="Keep donor details, availability and communication preferences together so the right alerts can reach the right volunteers." features={["Blood group + mobile","Emergency alert opt-in","Donation reminders"]} onOpen={()=>onNavigate('donor')}/><CardFlip icon="thal" title="Thalassemia support" subtitle="Verify → schedule → coordinate" description="Partner centres can store recurring transfusion requirements while keeping sensitive patient information protected." features={["Patient reference","Next transfusion date","Support donor outreach"]} onOpen={()=>onNavigate('thalassemia')}/></div></section>
@@ -411,14 +438,15 @@ function Home({onNavigate,donors,requests,reminders,onAlert}:{onNavigate:(v:View
     <section className="split-section"><div className="panel dark-panel"><div className="panel-kicker">EMERGENCY DISPATCH</div><h2>Blood-group based alerts.<br/><span>No radius chasing.</span></h2><p>When a B+ request is submitted, the prototype identifies B+ donors who have opted into emergency alerts. Location is not used as the matching rule.</p><button className="ghost-light" onClick={onAlert}>Preview an alert <ArrowRight size={16}/></button></div><div className="panel timeline"><div className="timeline-item"><b>01</b><div><strong>Request</strong><p>Hospital or requester enters the emergency details.</p></div></div><div className="timeline-item"><b>02</b><div><strong>Match</strong><p>Only the requested blood group + opted-in donors are selected.</p></div></div><div className="timeline-item"><b>03</b><div><strong>Respond</strong><p>Donors can indicate that they can help.</p></div></div><div className="timeline-item"><b>04</b><div><strong>Verify</strong><p>Partner blood banks can verify donations and records.</p></div></div></div></section>
     <section className="section testimonial-section"><SectionHead kicker="REAL-WORLD WORKFLOW" title="A human-centred network, not another noisy dashboard" text="The interface keeps urgent actions prominent and supporting data organised."/><div className="coverflow"><button className="cover-arrow" onClick={()=>setSlide((slide+2)%3)}><ChevronLeft/></button>{testimonials.map((t,i)=><motion.article key={i} className={i===slide?'quote-card active':'quote-card'} animate={{x:(i-slide)*24,scale:i===slide?1:.91,opacity:i===slide?1:.48,rotateY:(i-slide)*-12}} transition={{type:'spring',stiffness:180,damping:20}}><Sparkles size={19}/><blockquote>{t[0]}</blockquote><small>{t[1]}</small></motion.article>)}<button className="cover-arrow" onClick={()=>setSlide((slide+1)%3)}><ChevronRight/></button></div><div className="dots">{[0,1,2].map(i=><button key={i} className={i===slide?'dot active':'dot'} onClick={()=>setSlide(i)}/>)}</div></section>
     <section className="cta-band"><div><span className="eyebrow">BLOOD BRIDGE</span><h2>Make the next request easier to answer.</h2></div><button className="primary" onClick={()=>onNavigate('request')}>Start an emergency request <ArrowRight/></button></section>
+    {voiceOpen && <VoiceAssistant onClose={()=>setVoiceOpen(false)} onComplete={draft=>{setVoiceOpen(false);onVoiceRequest(draft)}}/>}
   </motion.div>
 }
 function Metric({value,label}:{value:number;label:string}){return <motion.div className="metric" initial={{opacity:0,y:10}} whileInView={{opacity:1,y:0}} viewport={{once:true}}><strong>{value}</strong><span>{label}</span></motion.div>}
 function SectionHead({kicker,title,text}:{kicker:string;title:string;text:string}){return <div className="section-head"><span>{kicker}</span><h2>{title}</h2><p>{text}</p></div>}
 function Feature({icon,title,text,onClick}:{icon:React.ReactNode;title:string;text:string;onClick:()=>void}){return <motion.button className="feature-card" whileHover={{y:-5}} onClick={onClick}><span className="feature-icon">{icon}</span><h3>{title}</h3><p>{text}</p><span className="feature-link">Open module <ArrowRight size={15}/></span></motion.button>}
 
-function RequestPage({onSubmit,onBack}:{onSubmit:(x:Omit<BloodRequest,'id'|'createdAt'|'status'>)=>void;onBack:()=>void}){
-  const [f,setF]=useState({requesterName:'',hospital:'',patientName:'',bloodGroup:'B+' as BloodGroup,patientAge:'',units:'1',phone:'',condition:'',description:''});
+function RequestPage({onSubmit,onBack,initialDraft}:{onSubmit:(x:Omit<BloodRequest,'id'|'createdAt'|'status'>)=>void;onBack:()=>void;initialDraft?:VoiceRequestDraft|null}){
+  const [f,setF]=useState({requesterName:initialDraft?.requesterName||'',hospital:initialDraft?.hospital||'',patientName:initialDraft?.patientName||'',bloodGroup:(initialDraft?.bloodGroup||'B+') as BloodGroup,patientAge:initialDraft?.patientAge||'',units:initialDraft?.units||'1',phone:initialDraft?.phone||'',condition:initialDraft?.condition||'',description:initialDraft?.description||''});
   useEffect(()=>{ const pick=(e:Event)=>{ const name=(e as CustomEvent).detail?.name; if(name) setF(prev=>({...prev,hospital:name})); }; window.addEventListener('bb-select-hospital',pick); return ()=>window.removeEventListener('bb-select-hospital',pick); },[]);
   const [sending,setSending]=useState(false);
   const [formError,setFormError]=useState('');
