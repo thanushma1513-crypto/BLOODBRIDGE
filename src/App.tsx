@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Bell, CalendarDays, ChevronLeft, ChevronRight, Clock3, Droplets, Heart, Hospital, LayoutDashboard, Menu, MessageCircle, ShieldCheck, Sparkles, Users, X, ArrowRight, CheckCircle2, CircleAlert, HandHeart, Database, Building2, ClipboardList, Activity, Phone, LogIn, Plus, Search, LockKeyhole, ScanLine, UserRound, KeyRound, MapPin, Mail, Mic, Volume2 } from 'lucide-react';
+import { Bell, CalendarDays, ChevronLeft, ChevronRight, Clock3, Droplets, Heart, Hospital, LayoutDashboard, Menu, MessageCircle, ShieldCheck, Sparkles, Users, X, ArrowRight, CheckCircle2, CircleAlert, HandHeart, Database, Building2, ClipboardList, Activity, Phone, LogIn, Plus, Search, LockKeyhole, ScanLine, UserRound, KeyRound, MapPin, Mail, Mic, Volume2, MoreVertical, Check } from 'lucide-react';
 import type { BloodGroup, BloodRequest, Camp, Donation, Donor, ThalassemiaCase, View } from './types';
 import { api } from './api';
 import { authenticate, firebaseIsConfigured, restoreSession, signOutFirebase } from './firebase';
@@ -9,6 +9,10 @@ import ScrollWordReveal from './components/ScrollWordReveal';
 import SmoothDrawer from './components/SmoothDrawer';
 import CardFlip from './components/CardFlip';
 import VoiceAssistant, { type VoiceRequestDraft } from './components/VoiceAssistant';
+import { languageNames, translate, type Language } from './i18n';
+
+const LanguageContext = createContext<Language>('en');
+function useTranslate() { const language = useContext(LanguageContext); return (text: string) => translate(text, language); }
 
 const BG: BloodGroup[] = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
 const now = () => new Date().toISOString();
@@ -48,7 +52,13 @@ export default function App(){
   const [mobileOpen,setMobileOpen]=useState(false);
   const [profileOpen,setProfileOpen]=useState(false);
   const [voiceDraft,setVoiceDraft]=useState<VoiceRequestDraft|null>(null);
+  const [language,setLanguage]=useStored<Language>('bb_language','en');
+  const [languageMenuOpen,setLanguageMenuOpen]=useState(false);
   const activeSession = session || defaultSession;
+
+  useEffect(() => {
+    document.documentElement.lang = { en: 'en', te: 'te-IN', hi: 'hi-IN' }[language];
+  }, [language]);
 
   useEffect(() => {
     restoreSession().then((saved) => {
@@ -266,14 +276,21 @@ export default function App(){
   };
 
   if (!authReady) return <div className="auth-loading" aria-label="Loading secure session"><span className="brand-mark"><Droplets size={22}/></span><p>Restoring secure session…</p></div>;
-  if (!session) return <LoginScreen onLogin={handleLogin} error={loginError} firebaseConfigured={firebaseIsConfigured()}/>;
+  if (!session) return <LanguageContext.Provider value={language}><div className="app-shell"><div className="global-language-menu">
+    <button className="language-menu-trigger" aria-label={translate('Language options',language)} aria-expanded={languageMenuOpen} onClick={()=>setLanguageMenuOpen(open=>!open)}><MoreVertical size={22}/></button>
+    {languageMenuOpen && <div className="language-menu-panel" role="menu"><strong>{translate('Page language',language)}</strong>{(['en','te','hi'] as Language[]).map(option=><button role="menuitemradio" aria-checked={language===option} key={option} onClick={()=>{setLanguage(option);setLanguageMenuOpen(false)}}>{languageNames[option]}{language===option&&<Check size={15}/>}</button>)}</div>}
+  </div><LoginScreen onLogin={handleLogin} error={loginError} firebaseConfigured={firebaseIsConfigured()}/></div></LanguageContext.Provider>;
 
-  return <div className="app-shell">
+  return <LanguageContext.Provider value={language}><div className="app-shell">
+    <div className="global-language-menu">
+      <button className="language-menu-trigger" aria-label={translate('Language options',language)} aria-expanded={languageMenuOpen} onClick={()=>setLanguageMenuOpen(open=>!open)}><MoreVertical size={22}/></button>
+      {languageMenuOpen && <div className="language-menu-panel" role="menu"><strong>{translate('Page language',language)}</strong>{(['en','te','hi'] as Language[]).map(option=><button role="menuitemradio" aria-checked={language===option} key={option} onClick={()=>{setLanguage(option);setLanguageMenuOpen(false)}}>{languageNames[option]}{language===option&&<Check size={15}/>}</button>)}</div>}
+    </div>
     {view==='home' && <header className="site-header">
       <div className="topbar">
         <div className="nav-wrap">
           <button className="brand" onClick={()=>setView('home')}><span className="brand-mark"><Droplets size={22}/></span><span><strong>BLOOD<span>BRIDGE</span></strong><small>Emergency blood support network</small></span></button>
-          <nav className={mobileOpen?'nav-links open':'nav-links'}>{[['home','Home'],['request','Emergency Request'],['donor','Become a Lifesaver'],['thalassemia','Thalassemia Care'],['hospitals','Care Network'],['history','Donor Journey'],['camps','Life Camps'],['partners','Care Partners']].map(([v,l])=><button key={v} className={view===v?'active':''} onClick={()=>{if(v==='thalassemia'){window.location.href='thalassemia-care.html';return;}setView(v as View);setMobileOpen(false);setProfileOpen(false)}}>{l}</button>)}</nav>
+          <nav className={mobileOpen?'nav-links open':'nav-links'}>{[['home','Home'],['request','Emergency Request'],['donor','Become a Lifesaver'],['thalassemia','Thalassemia Care'],['hospitals','Care Network'],['history','Donor Journey'],['camps','Life Camps'],['partners','Care Partners']].map(([v,l])=><button key={v} className={view===v?'active':''} onClick={()=>{if(v==='thalassemia'){window.location.href='thalassemia-care.html';return;}setView(v as View);setMobileOpen(false);setProfileOpen(false)}}>{translate(l,language)}</button>)}</nav>
           <div className="nav-actions">
             <div className="profile-wrap">
               <button className="session-chip" onClick={()=>setProfileOpen(v=>!v)} title="Open profile" aria-expanded={profileOpen}>
@@ -288,9 +305,9 @@ export default function App(){
                       <div><strong>{activeSession?.name || 'Account'}</strong><span>{activeSession?.email || ''}</span></div>
                     </div>
                     <div className="profile-role" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:6}}>
-                      <span>{activeSession?.email ? (activeSession.role==='HOSPITAL'?'Hospital account':'User account') : 'Guest mode • saved on this device'}</span>
+                      <span>{activeSession?.email ? (activeSession.role==='HOSPITAL'?translate('Hospital account',language):translate('User account',language)) : translate('Guest mode • saved on this device',language)}</span>
                     </div>
-                    <button className="profile-logout" onClick={handleLogout}><LogIn size={16}/> Switch to guest mode</button>
+                    <button className="profile-logout" onClick={handleLogout}><LogIn size={16}/> {translate('Switch to guest mode',language)}</button>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -306,28 +323,28 @@ export default function App(){
           <div className="animated-header-punchline">
             <div className="hero-live-pill">
               <span className="live-dot pulse" />
-              <span>LIVE EMERGENCY BLOOD NETWORK</span>
+              <span>{translate('LIVE EMERGENCY BLOOD NETWORK',language)}</span>
             </div>
-            <h1>Bridging the Gap<br/>Between <em>Need</em> and<br/><em>Donor.</em></h1>
-            <p className="animated-header-support">Connecting verified donors with those who need them most.<br/>Faster alerts. Trusted hospital care. Stronger lifelines.</p>
+            <h1>{translate('Bridging the Gap',language)}<br/>{translate('Between',language)} <em>{translate('Need',language)}</em> {translate('and',language)}<br/><em>{translate('Donor.',language)}</em></h1>
+            <p className="animated-header-support">{translate('Connecting verified donors with those who need them most.',language)}<br/>{translate('Faster alerts. Trusted hospital care. Stronger lifelines.',language)}</p>
             
             <div className="hero-action-row">
               <button className="hero-cta-btn primary-hero-btn" onClick={()=>setView('request')}>
-                <CircleAlert size={17}/> Request Blood <ArrowRight size={16}/>
+                <CircleAlert size={17}/> {translate('Request blood',language)} <ArrowRight size={16}/>
               </button>
               <button className="hero-cta-btn secondary-hero-btn" onClick={()=>setView('donor')}>
-                <HandHeart size={17}/> Become a Donor
+                <HandHeart size={17}/> {translate('Become a Donor',language)}
               </button>
             </div>
 
             <div className="animated-header-network" aria-label="Live Blood Bridge network snapshot">
               <div className="animated-header-network-card">
                 <span className="network-dot" />
-                <div><strong>{donors.length + 1200}+</strong><small>Verified donors</small></div>
+                <div><strong>{donors.length + 1200}+</strong><small>{translate('Verified donors',language)}</small></div>
               </div>
               <div className="animated-header-network-card">
                 <span className="network-dot pulse" />
-                <div><strong>{requests.length + 12}</strong><small>Active alerts</small></div>
+                <div><strong>{requests.length + 12}</strong><small>{translate('Active alerts',language)}</small></div>
               </div>
             </div>
             
@@ -352,8 +369,8 @@ export default function App(){
 
     <main>
       <AnimatePresence mode="wait">
-        {view==='home' && <OverviewHome session={session} onNavigate={nextView=>{if(nextView==='request')setVoiceDraft(null);setView(nextView)}} donors={donors} requests={requests} cases={cases} onVoiceRequest={draft=>{setVoiceDraft(draft);setView('request')}}/>}
-        {view!=='home' && <div className={`module-page module-${view}`}><div className="module-blood-art" aria-hidden="true"><span className="blood-drop drop-one"/><span className="blood-drop drop-two"/><span className="blood-cross cross-one"/><span className="blood-pulse"/><span className="blood-orb orb-one"/><span className="blood-orb orb-two"/></div><div className="module-topbar"><button className="module-home-back" onClick={()=>setView('home')}><ChevronLeft size={17}/> Back to Home</button><span className="module-topline">BLOOD BRIDGE • MODULE</span></div>{view==='request' && <RequestPage key={voiceDraft?.requesterName || 'request'} initialDraft={voiceDraft} onSubmit={submitRequest} onBack={()=>setView('home')}/>}
+        {view==='home' && <OverviewHome session={session} onNavigate={nextView=>{if(nextView==='request')setVoiceDraft(null);setView(nextView)}} donors={donors} requests={requests} cases={cases} onVoiceRequest={draft=>{setVoiceDraft(draft);setView('request')}} language={language}/>}
+        {view!=='home' && <div className={`module-page module-${view}`}><div className="module-blood-art" aria-hidden="true"><span className="blood-drop drop-one"/><span className="blood-drop drop-two"/><span className="blood-cross cross-one"/><span className="blood-pulse"/><span className="blood-orb orb-one"/><span className="blood-orb orb-two"/></div><div className="module-topbar"><button className="module-home-back" onClick={()=>setView('home')}><ChevronLeft size={17}/> {translate('Back to Home',language)}</button><span className="module-topline">{translate('BLOOD BRIDGE • MODULE',language)}</span></div>{view==='request' && <RequestPage key={voiceDraft?.requesterName || 'request'} initialDraft={voiceDraft} onSubmit={submitRequest} onBack={()=>setView('home')}/>}
         {view==='donor' && <DonorPage onSubmit={submitDonor} onBack={()=>setView('home')}/>} 
         {view==='thalassemia' && <ThalassemiaPage cases={cases} onSubmit={submitCase} onBack={()=>setView('home')}/>} 
         {view==='hospitals' && <HospitalsPage onBack={()=>setView('home')}/>}
@@ -364,12 +381,12 @@ export default function App(){
       </AnimatePresence>
     </main>
 
-    <footer className="site-footer"><div><div className="footer-brand"><span className="brand-mark small"><Droplets size={17}/></span><strong>Blood Bridge</strong></div><p>One trusted network for emergency blood support, verified donation records and recurring care.</p></div><div className="footer-links"><button onClick={()=>setView('request')}>Request blood</button><button onClick={()=>setView('donor')}>Become a donor</button><button onClick={()=>{window.location.href='thalassemia-care.html'}}>Thalassemia support</button></div><div className="footer-note">Prototype • Consent-first data sharing • Minimal patient identifiers</div></footer>
+    <footer className="site-footer"><div><div className="footer-brand"><span className="brand-mark small"><Droplets size={17}/></span><strong>Blood Bridge</strong></div><p>{translate('One trusted network for emergency blood support, verified donation records and recurring care.',language)}</p></div><div className="footer-links"><button onClick={()=>setView('request')}>{translate('Request blood',language)}</button><button onClick={()=>setView('donor')}>{translate('Become a donor',language)}</button><button onClick={()=>{window.location.href='thalassemia-care.html'}}>{translate('Thalassemia support',language)}</button></div><div className="footer-note">{translate('Prototype • Consent-first data sharing • Minimal patient identifiers',language)}</div></footer>
     <AnimatePresence>{toast && <motion.div initial={{y:30,opacity:0}} animate={{y:0,opacity:1}} exit={{y:30,opacity:0}} className="toast"><CheckCircle2 size={18}/>{toast}</motion.div>}</AnimatePresence>
     <AnimatePresence>{broadcast && <BroadcastPreview req={broadcast} donors={donors} onClose={()=>setBroadcast(null)}/>}</AnimatePresence>
     <AnimatePresence>{thalBroadcast && <ThalBroadcastPreview data={thalBroadcast} onClose={()=>setThalBroadcast(null)}/>}</AnimatePresence>
     <AnimatePresence>{alert && <AlertOverlay req={alert} donors={donors} onClose={()=>setAlert(null)}/>}</AnimatePresence>
-  </div>
+  </div></LanguageContext.Provider>
 }
 
 
@@ -401,15 +418,16 @@ function LoginScreen({onLogin,error,firebaseConfigured}:{onLogin:(p:{role:'USER'
 
 function ThreeBodyLoader(){return <span className="three-body" aria-label="Loading"><span className="three-body__dot"/><span className="three-body__dot"/><span className="three-body__dot"/></span>}
 
-function OverviewHome({session,onNavigate,donors,requests,cases,onVoiceRequest}:{session:any;onNavigate:(v:View)=>void;donors:Donor[];requests:BloodRequest[];cases:ThalassemiaCase[];onVoiceRequest:(draft:VoiceRequestDraft)=>void}){
+function OverviewHome({session,onNavigate,donors,requests,cases,onVoiceRequest,language}:{session:any;onNavigate:(v:View)=>void;donors:Donor[];requests:BloodRequest[];cases:ThalassemiaCase[];onVoiceRequest:(draft:VoiceRequestDraft)=>void;language:Language}){
+  const tr=useTranslate();
   const [voiceOpen,setVoiceOpen]=useState(false);
   const active=requests.filter(r=>r.status==='ACTIVE').length;
   return <motion.div className="overview-home" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}}>
-    <div className="overview-strip"><div className="overview-punchline"><span className="eyebrow">BLOOD BRIDGE</span><h2>A Faster Connection When Every Moment Matters</h2></div><div className="overview-strip-actions"><div className="overview-badge"><ShieldCheck/><b>{session?.role==='HOSPITAL'?'Verified workflow ready':'Emergency alerts ready'}</b></div><SmoothDrawer onRequest={()=>onNavigate('request')} onDonor={()=>onNavigate('donor')}/></div></div>
+    <div className="overview-strip"><div className="overview-punchline"><span className="eyebrow">BLOOD BRIDGE</span><h2>{tr('A Faster Connection When Every Moment Matters')}</h2></div><div className="overview-strip-actions"><div className="overview-badge"><ShieldCheck/><b>{session?.role==='HOSPITAL'?tr('Verified workflow ready'):tr('Emergency alerts ready')}</b></div><SmoothDrawer onRequest={()=>onNavigate('request')} onDonor={()=>onNavigate('donor')}/></div></div>
     <section className="voice-home-card" aria-label="Voice assistant">
       <div className="voice-person-scene" aria-hidden="true">
         <div className="voice-person-halo"/><span className="voice-person-spark spark-a">✦</span><span className="voice-person-spark spark-b">✦</span>
-        <svg className="voice-person-svg" viewBox="0 0 160 180" role="img" aria-label="Illustration of a woman voice assistant">
+        <svg className="voice-person-svg" viewBox="0 0 160 180" role="img" aria-label="Illustration of AIRA, the voice assistant">
           <ellipse cx="80" cy="166" rx="47" ry="7" fill="#cbb0aa" opacity=".28"/>
           <path d="M34 161c3-28 18-43 46-43s43 15 46 43v2H34z" fill="#b51e36"/>
           <path d="M62 118l18 18 18-18-8-15H70z" fill="#f2b7a5"/>
@@ -426,15 +444,15 @@ function OverviewHome({session,onNavigate,donors,requests,cases,onVoiceRequest}:
         </svg>
         <span className="voice-person-live"><span/> READY TO HELP</span>
       </div>
-      <div className="voice-home-copy"><span className="eyebrow">YOUR VOICE GUIDE</span><h2>Hi, I’m Mira.</h2><p>I can walk you through an emergency blood request, one simple question at a time. Speak or type your answers, then review everything before sending.</p><div className="voice-home-meta"><span><Volume2 size={15}/> Female voice when available</span><span><Mic size={15}/> Speak or type</span></div></div>
-      <button className="voice-home-start" onClick={()=>setVoiceOpen(true)}><Mic size={19}/><span>Talk to Mira</span><ArrowRight size={18}/></button>
+      <div className="voice-home-copy"><span className="eyebrow">{tr('YOUR VOICE GUIDE')}</span><h2>{tr('Hi, I’m AIRA.')}</h2><p>{tr('I can walk you through an emergency blood request, one simple question at a time. Speak or type your answers, then review everything before sending.')}</p><div className="voice-home-meta"><span><Volume2 size={15}/>{tr('Female voice when available')}</span><span><Mic size={15}/>{tr('Speak or type')}</span></div></div>
+      <button className="voice-home-start" onClick={()=>setVoiceOpen(true)}><Mic size={19}/><span>{tr('Talk to AIRA')}</span><ArrowRight size={18}/></button>
     </section>
     <div className="quick-module-grid"><QuickModule icon={<CircleAlert/>} title="Blood Request" text="Create an urgent blood request and preview the exact recipient alert." meta={`${active} active request${active===1?'':'s'}`} onClick={()=>onNavigate('request')} primary/><QuickModule icon={<HandHeart/>} title="Become a Donor" text="Save blood group, contact, availability and alert preferences." meta={`${donors.length} donor profile${donors.length===1?'':'s'}`} onClick={()=>onNavigate('donor')}/><QuickModule icon={<Heart/>} title="Thalassemia Patients" text="Store verified transfusion requirements and notify opted-in support donors." meta={`${cases.length} stored requirement${cases.length===1?'':'s'}`} onClick={()=>{window.location.href='thalassemia-care.html'}}/><QuickModule icon={<Hospital/>} title="Hospital Information" text="Search a clear list of hospitals before selecting the hospital in a request." meta="Search directory" onClick={()=>onNavigate('hospitals')}/><QuickModule icon={<Clock3/>} title="Donation History" text="Record donations and review reminder status." meta="Donor Hub" onClick={()=>onNavigate('history')}/><QuickModule icon={<CalendarDays/>} title="Donation Camps" text="View upcoming blood donation drives and contact details." meta="Upcoming camps" onClick={()=>onNavigate('camps')}/></div>
-    <section className="scroll-story"><span className="eyebrow">THE BLOOD BRIDGE IDEA</span><ScrollWordReveal>Fast action should feel clear, human, and trustworthy when every minute matters.</ScrollWordReveal><p>Scroll to reveal the workflow. Then flip a pathway card to see what happens behind the interface.</p></section>
-    <section className="flip-pathways"><div className="section-head compact-head"><span>CORE PATHWAYS</span><h2>Three experiences. One connected network.</h2><p>Hover a card on desktop or tap it on mobile to reveal the operational details.</p></div><div className="flip-grid"><CardFlip icon="blood" title="Emergency blood request" subtitle="Create → save → alert matching donors" description="Capture the patient and hospital requirement, save the request, then show the exact blood-group alert sent to opted-in recipients." features={["Patient + condition details","Blood-group matching","Recipient notification preview"]} onOpen={()=>onNavigate('request')}/><CardFlip icon="donor" title="Become a donor" subtitle="Profile → preferences → reminders" description="Keep donor details, availability and communication preferences together so the right alerts can reach the right volunteers." features={["Blood group + mobile","Emergency alert opt-in","Donation reminders"]} onOpen={()=>onNavigate('donor')}/><CardFlip icon="thal" title="Thalassemia support" subtitle="Verify → schedule → coordinate" description="Partner centres can store recurring transfusion requirements while keeping sensitive patient information protected." features={["Patient reference","Next transfusion date","Support donor outreach"]} onOpen={()=>onNavigate('thalassemia')}/></div></section>
+    <section className="scroll-story"><span className="eyebrow">{tr('THE BLOOD BRIDGE IDEA')}</span><ScrollWordReveal>{tr('Fast action should feel clear, human, and trustworthy when every minute matters.')}</ScrollWordReveal><p>{tr('Scroll to reveal the workflow. Then flip a pathway card to see what happens behind the interface.')}</p></section>
+    <section className="flip-pathways"><div className="section-head compact-head"><span>{tr('CORE PATHWAYS')}</span><h2>{tr('Three experiences. One connected network.')}</h2><p>{tr('Hover a card on desktop or tap it on mobile to reveal the operational details.')}</p></div><div className="flip-grid"><CardFlip icon="blood" title={tr('Emergency blood request')} subtitle={tr('Create → save → alert matching donors')} description={tr('Capture the patient and hospital requirement, save the request, then show the exact blood-group alert sent to opted-in recipients.')} features={[tr('Patient + condition details'),tr('Blood-group matching'),tr('Recipient notification preview')]} onOpen={()=>onNavigate('request')}/><CardFlip icon="donor" title={tr('Become a donor')} subtitle={tr('Profile → preferences → reminders')} description={tr('Keep donor details, availability and communication preferences together so the right alerts can reach the right volunteers.')} features={[tr('Blood group + mobile'),tr('Emergency alert opt-in'),tr('Donation reminders')]} onOpen={()=>onNavigate('donor')}/><CardFlip icon="thal" title={tr('Thalassemia support')} subtitle={tr('Verify → schedule → coordinate')} description={tr('Partner centres can store recurring transfusion requirements while keeping sensitive patient information protected.')} features={[tr('Patient reference'),tr('Next transfusion date'),tr('Support donor outreach')]} onOpen={()=>onNavigate('thalassemia')}/></div></section>
   </motion.div>
 }
-function QuickModule({icon,title,text,meta,onClick,primary=false}:{icon:React.ReactNode;title:string;text:string;meta:string;onClick:()=>void;primary?:boolean}){return <motion.button className={primary?'quick-module primary-module':'quick-module'} whileHover={{y:-5}} onClick={onClick}><span className="quick-icon">{icon}</span><div><span className="quick-meta">{meta}</span><h3>{title}</h3><p>{text}</p></div><ArrowRight className="quick-arrow" size={18}/></motion.button>}
+function QuickModule({icon,title,text,meta,onClick,primary=false}:{icon:React.ReactNode;title:string;text:string;meta:string;onClick:()=>void;primary?:boolean}){const tr=useTranslate();const localizedMeta=meta.replace(/^(\d+) active requests?$/,(_,n:string)=>`${n} ${tr(Number(n)===1?'active request':'active requests')}`).replace(/^(\d+) donor profiles?$/,(_,n:string)=>`${n} ${tr(Number(n)===1?'donor profile':'donor profiles')}`).replace(/^(\d+) stored requirements?$/,(_,n:string)=>`${n} ${tr(Number(n)===1?'stored requirement':'stored requirements')}`);return <motion.button className={primary?'quick-module primary-module':'quick-module'} whileHover={{y:-5}} onClick={onClick}><span className="quick-icon">{icon}</span><div><span className="quick-meta">{tr(localizedMeta)}</span><h3>{tr(title)}</h3><p>{tr(text)}</p></div><ArrowRight className="quick-arrow" size={18}/></motion.button>}
 
 function HospitalsPage({onBack}:{onBack:()=>void}){
   const hospitals=[
@@ -447,9 +465,10 @@ function HospitalsPage({onBack}:{onBack:()=>void}){
     {name:'NRI General Hospital',area:'Chinna Kakani, between Guntur & Vijayawada',phone:'See hospital directory',tags:'750-bed general hospital'},
     {name:'Manipal Hospitals Vijayawada',area:'Near Kanakadurga Varadhi, Tadepalli',phone:'See official hospital contact',tags:'Multispeciality • Blood bank / transfusion services'}
   ];
+  const tr=useTranslate();
   const [q,setQ]=useState('');
   const filtered=hospitals.filter(h=>`${h.name} ${h.area} ${h.tags}`.toLowerCase().includes(q.toLowerCase()));
-  return <motion.div className="page hospital-page" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0}}><section className="module-hero hospital-hero"><div><span className="eyebrow">HOSPITAL DIRECTORY</span><h1>Find the right hospital before you send a request.</h1><p>Search by hospital name, area or service. These are reference listings for the prototype; users should confirm current availability and emergency services with the hospital.</p></div><div className="module-stat"><Hospital/><strong>{hospitals.length}</strong><span>reference hospitals</span></div></section><div className="hospital-search"><Search size={19}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search hospital, area or service…"/><span>{filtered.length} result{filtered.length===1?'':'s'}</span></div><div className="hospital-grid">{filtered.map(h=><article className="hospital-card" key={h.name}><div className="hospital-card-top"><span className="hospital-logo"><Hospital size={20}/></span><span className="hospital-status"><span/> Reference listing</span></div><h3>{h.name}</h3><p><MapPin size={14}/>{h.area}</p><div className="hospital-tags"><span>{h.tags}</span><span><Phone size={13}/>{h.phone}</span></div><button onClick={()=>{onBack();window.setTimeout(()=>window.dispatchEvent(new CustomEvent('bb-select-hospital',{detail:{name:h.name}})),0)}}>Use this hospital <ArrowRight size={15}/></button></article>)}{!filtered.length&&<div className="empty hospital-empty"><Search/><strong>No hospital matched</strong><p>Try another hospital name or area.</p></div>}</div></motion.div>
+  return <motion.div className="page hospital-page" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0}}><section className="module-hero hospital-hero"><div><span className="eyebrow">{tr('HOSPITAL DIRECTORY')}</span><h1>{tr('Find the right hospital before you send a request.')}</h1><p>{tr('Search by hospital name, area or service.')}</p></div><div className="module-stat"><Hospital/><strong>{hospitals.length}</strong><span>{tr('reference hospitals')}</span></div></section><div className="hospital-search"><Search size={19}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder={tr('Search hospital, area or service…')}/><span>{filtered.length} {tr('results')}</span></div><div className="hospital-grid">{filtered.map(h=><article className="hospital-card" key={h.name}><div className="hospital-card-top"><span className="hospital-logo"><Hospital size={20}/></span><span className="hospital-status"><span/> {tr('Reference listing')}</span></div><h3>{h.name}</h3><p><MapPin size={14}/>{h.area}</p><div className="hospital-tags"><span>{h.tags}</span><span><Phone size={13}/>{h.phone}</span></div><button onClick={()=>{onBack();window.setTimeout(()=>window.dispatchEvent(new CustomEvent('bb-select-hospital',{detail:{name:h.name}})),0)}}>{tr('Use this hospital')} <ArrowRight size={15}/></button></article>)}{!filtered.length&&<div className="empty hospital-empty"><Search/><strong>{tr('No hospital matched')}</strong><p>{tr('Try another hospital name or area.')}</p></div>}</div></motion.div>
 }
 
 function Home({onNavigate,donors,requests,reminders,onAlert}:{onNavigate:(v:View)=>void;donors:Donor[];requests:BloodRequest[];reminders:Donor[];onAlert:()=>void}){
@@ -462,14 +481,15 @@ function Home({onNavigate,donors,requests,reminders,onAlert}:{onNavigate:(v:View
     <section className="split-section"><div className="panel dark-panel"><div className="panel-kicker">EMERGENCY DISPATCH</div><h2>Blood-group based alerts.<br/><span>No radius chasing.</span></h2><p>When a B+ request is submitted, the prototype identifies B+ donors who have opted into emergency alerts. Location is not used as the matching rule.</p><button className="ghost-light" onClick={onAlert}>Preview an alert <ArrowRight size={16}/></button></div><div className="panel timeline"><div className="timeline-item"><b>01</b><div><strong>Request</strong><p>Hospital or requester enters the emergency details.</p></div></div><div className="timeline-item"><b>02</b><div><strong>Match</strong><p>Only the requested blood group + opted-in donors are selected.</p></div></div><div className="timeline-item"><b>03</b><div><strong>Respond</strong><p>Donors can indicate that they can help.</p></div></div><div className="timeline-item"><b>04</b><div><strong>Verify</strong><p>Partner blood banks can verify donations and records.</p></div></div></div></section>
     <section className="section testimonial-section"><SectionHead kicker="REAL-WORLD WORKFLOW" title="A human-centred network, not another noisy dashboard" text="The interface keeps urgent actions prominent and supporting data organised."/><div className="coverflow"><button className="cover-arrow" onClick={()=>setSlide((slide+2)%3)}><ChevronLeft/></button>{testimonials.map((t,i)=><motion.article key={i} className={i===slide?'quote-card active':'quote-card'} animate={{x:(i-slide)*24,scale:i===slide?1:.91,opacity:i===slide?1:.48,rotateY:(i-slide)*-12}} transition={{type:'spring',stiffness:180,damping:20}}><Sparkles size={19}/><blockquote>{t[0]}</blockquote><small>{t[1]}</small></motion.article>)}<button className="cover-arrow" onClick={()=>setSlide((slide+1)%3)}><ChevronRight/></button></div><div className="dots">{[0,1,2].map(i=><button key={i} className={i===slide?'dot active':'dot'} onClick={()=>setSlide(i)}/>)}</div></section>
     <section className="cta-band"><div><span className="eyebrow">BLOOD BRIDGE</span><h2>Make the next request easier to answer.</h2></div><button className="primary" onClick={()=>onNavigate('request')}>Start an emergency request <ArrowRight/></button></section>
-    {voiceOpen && <VoiceAssistant onClose={()=>setVoiceOpen(false)} onComplete={draft=>{setVoiceOpen(false);onVoiceRequest(draft)}}/>}
+    {voiceOpen && <VoiceAssistant language={language} onClose={()=>setVoiceOpen(false)} onComplete={draft=>{setVoiceOpen(false);onVoiceRequest(draft)}}/>}
   </motion.div>
 }
 function Metric({value,label}:{value:number;label:string}){return <motion.div className="metric" initial={{opacity:0,y:10}} whileInView={{opacity:1,y:0}} viewport={{once:true}}><strong>{value}</strong><span>{label}</span></motion.div>}
-function SectionHead({kicker,title,text}:{kicker:string;title:string;text:string}){return <div className="section-head"><span>{kicker}</span><h2>{title}</h2><p>{text}</p></div>}
-function Feature({icon,title,text,onClick}:{icon:React.ReactNode;title:string;text:string;onClick:()=>void}){return <motion.button className="feature-card" whileHover={{y:-5}} onClick={onClick}><span className="feature-icon">{icon}</span><h3>{title}</h3><p>{text}</p><span className="feature-link">Open module <ArrowRight size={15}/></span></motion.button>}
+function SectionHead({kicker,title,text}:{kicker:string;title:string;text:string}){const tr=useTranslate();return <div className="section-head"><span>{tr(kicker)}</span><h2>{tr(title)}</h2><p>{tr(text)}</p></div>}
+function Feature({icon,title,text,onClick}:{icon:React.ReactNode;title:string;text:string;onClick:()=>void}){const tr=useTranslate();return <motion.button className="feature-card" whileHover={{y:-5}} onClick={onClick}><span className="feature-icon">{icon}</span><h3>{tr(title)}</h3><p>{tr(text)}</p><span className="feature-link">{tr('Open module')} <ArrowRight size={15}/></span></motion.button>}
 
 function RequestPage({onSubmit,onBack,initialDraft}:{onSubmit:(x:Omit<BloodRequest,'id'|'createdAt'|'status'>)=>void;onBack:()=>void;initialDraft?:VoiceRequestDraft|null}){
+  const tr=useTranslate();
   const [f,setF]=useState({requesterName:initialDraft?.requesterName||'',hospital:initialDraft?.hospital||'',patientName:initialDraft?.patientName||'',bloodGroup:(initialDraft?.bloodGroup||'B+') as BloodGroup,patientAge:initialDraft?.patientAge||'',units:initialDraft?.units||'1',phone:initialDraft?.phone||'',condition:initialDraft?.condition||'',description:initialDraft?.description||''});
   useEffect(()=>{ const pick=(e:Event)=>{ const name=(e as CustomEvent).detail?.name; if(name) setF(prev=>({...prev,hospital:name})); }; window.addEventListener('bb-select-hospital',pick); return ()=>window.removeEventListener('bb-select-hospital',pick); },[]);
   const [sending,setSending]=useState(false);
@@ -507,20 +527,21 @@ function RequestPage({onSubmit,onBack,initialDraft}:{onSubmit:(x:Omit<BloodReque
       <Field label="Emergency condition *" value={f.condition} onChange={v=>update('condition',v)} placeholder="e.g. Emergency surgery / accident / severe bleeding"/>
       <div className="field full"><label>Emergency description</label><textarea value={f.description} onChange={e=>update('description',e.target.value)} placeholder="Explain the urgency, ward, surgery requirement or contact instructions..."/></div>
       {formError&&<div className="form-note" style={{borderColor:'rgba(220,38,38,.45)',color:'#fecaca'}}><CircleAlert size={18}/><span>{formError}</span></div>}
-      <button className="primary submit" type="submit" disabled={sending} style={{opacity:sending?.7:1}}>{sending?'Sending request…':'Send emergency request'} <Bell size={18}/></button>
+      <button className="primary submit" type="submit" disabled={sending} style={{opacity:sending?.7:1}}>{sending?tr('Sending request…'):tr('Send emergency request')} <Bell size={18}/></button>
     </form>
   </FormPage>
 }
 
-function DonorPage({onSubmit,onBack}:{onSubmit:(x:Omit<Donor,'id'|'createdAt'|'verified'>)=>void;onBack:()=>void}){const [f,setF]=useState<Omit<Donor,'id'|'createdAt'|'verified'>>({name:'',age:18,bloodGroup:'B+',phone:'',lastDonation:'',emergencyAlerts:true,donationReminders:true,thalassemiaAlerts:true});return <FormPage title="Become a donor" subtitle="Your profile powers emergency matching, donation history and optional support alerts." onBack={onBack}><form className="form-grid" onSubmit={e=>{e.preventDefault();onSubmit(f)}}><Field label="Full name" value={f.name} onChange={v=>setF({...f,name:v})}/><Field label="Email" value={f.email||''} onChange={v=>setF({...f,email:v})} placeholder="name@example.com"/><Field label="Age" type="number" value={f.age} onChange={v=>setF({...f,age:Number(v)})}/><Select label="Blood group" value={f.bloodGroup} onChange={v=>setF({...f,bloodGroup:v as BloodGroup})} options={BG}/><Field label="Mobile number" value={f.phone} onChange={v=>setF({...f,phone:v})}/><Field label="Last donation date" type="date" value={f.lastDonation} onChange={v=>setF({...f,lastDonation:v})}/><Select label="Current availability" value={f.availability||'Available'} onChange={v=>setF({...f,availability:v as 'Available'|'Unavailable'})} options={['Available','Unavailable']}/><div className="preference-box"><div><strong>Alert preferences</strong><span>Choose what Blood Bridge may contact you about.</span></div><Toggle label="Emergency blood alerts" checked={f.emergencyAlerts} onChange={v=>setF({...f,emergencyAlerts:v})}/><Toggle label="Donation reminders" checked={f.donationReminders} onChange={v=>setF({...f,donationReminders:v})}/><Toggle label="Thalassemia support alerts" checked={f.thalassemiaAlerts} onChange={v=>setF({...f,thalassemiaAlerts:v})}/></div><button className="primary submit" type="submit">Save donor profile <ArrowRight size={18}/></button></form></FormPage>}
+function DonorPage({onSubmit,onBack}:{onSubmit:(x:Omit<Donor,'id'|'createdAt'|'verified'>)=>void;onBack:()=>void}){const tr=useTranslate();const [f,setF]=useState<Omit<Donor,'id'|'createdAt'|'verified'>>({name:'',age:18,bloodGroup:'B+',phone:'',lastDonation:'',emergencyAlerts:true,donationReminders:true,thalassemiaAlerts:true});return <FormPage title="Become a donor" subtitle="Your profile powers emergency matching, donation history and optional support alerts." onBack={onBack}><form className="form-grid" onSubmit={e=>{e.preventDefault();onSubmit(f)}}><Field label="Full name" value={f.name} onChange={v=>setF({...f,name:v})}/><Field label="Email" value={f.email||''} onChange={v=>setF({...f,email:v})} placeholder="name@example.com"/><Field label="Age" type="number" value={f.age} onChange={v=>setF({...f,age:Number(v)})}/><Select label="Blood group" value={f.bloodGroup} onChange={v=>setF({...f,bloodGroup:v as BloodGroup})} options={BG}/><Field label="Mobile number" value={f.phone} onChange={v=>setF({...f,phone:v})}/><Field label="Last donation date" type="date" value={f.lastDonation} onChange={v=>setF({...f,lastDonation:v})}/><Select label="Current availability" value={f.availability||'Available'} onChange={v=>setF({...f,availability:v as 'Available'|'Unavailable'})} options={['Available','Unavailable']}/><div className="preference-box"><div><strong>{tr('Alert preferences')}</strong><span>{tr('Choose what Blood Bridge may contact you about.')}</span></div><Toggle label="Emergency blood alerts" checked={f.emergencyAlerts} onChange={v=>setF({...f,emergencyAlerts:v})}/><Toggle label="Donation reminders" checked={f.donationReminders} onChange={v=>setF({...f,donationReminders:v})}/><Toggle label="Thalassemia support alerts" checked={f.thalassemiaAlerts} onChange={v=>setF({...f,thalassemiaAlerts:v})}/></div><button className="primary submit" type="submit">{tr('Save donor profile')} <ArrowRight size={18}/></button></form></FormPage>}
 
 function ThalassemiaPage({cases,onSubmit,onBack}:{cases:ThalassemiaCase[];onSubmit:(x:Omit<ThalassemiaCase,'id'|'createdAt'|'verified'>)=>void;onBack:()=>void}){
+  const tr=useTranslate();
   const [f,setF]=useState<Omit<ThalassemiaCase,'id'|'createdAt'|'verified'>>({centre:'',patientRef:'',patientName:'',patientAge:0,contact:'',notes:'',bloodGroup:'B+',nextTransfusion:'',units:1});
   return <motion.div className="page" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0}}>
-    <section className="module-hero"><div><span className="eyebrow">THALASSEMIA SUPPORT CENTRE</span><h1>A separate, persistent care registry.</h1><p>Save patient support details, transfusion schedules and blood-group requirements. Available donors who opted into Thalassemia alerts can be notified without exposing unnecessary medical information.</p></div><div className="module-stat"><Heart/><strong>{cases.length}</strong><span>stored care records</span></div></section>
+    <section className="module-hero"><div><span className="eyebrow">{tr('THALASSEMIA SUPPORT CENTRE')}</span><h1>{tr('A separate, persistent care registry.')}</h1><p>{tr('Save patient support details, transfusion schedules and blood-group requirements. Available donors who opted into Thalassemia alerts can be notified without exposing unnecessary medical information.')}</p></div><div className="module-stat"><Heart/><strong>{cases.length}</strong><span>{tr('stored care records')}</span></div></section>
     <div className="two-col">
       <form className="card form-card" onSubmit={e=>{e.preventDefault();onSubmit(f)}}>
-        <div className="card-title"><div><span>PARTNER ENTRY</span><h2>New transfusion requirement</h2></div><ShieldCheck/></div>
+        <div className="card-title"><div><span>{tr('PARTNER ENTRY')}</span><h2>{tr('New transfusion requirement')}</h2></div><ShieldCheck/></div>
         <Field label="Centre / hospital" value={f.centre} onChange={v=>setF({...f,centre:v})}/>
         <Field label="Internal patient reference" value={f.patientRef} onChange={v=>setF({...f,patientRef:v})} placeholder="e.g. TCC-1042"/>
         <Field label="Patient name" value={f.patientName||''} onChange={v=>setF({...f,patientName:v})}/>
@@ -529,13 +550,13 @@ function ThalassemiaPage({cases,onSubmit,onBack}:{cases:ThalassemiaCase[];onSubm
         <Select label="Blood group" value={f.bloodGroup} onChange={v=>setF({...f,bloodGroup:v as BloodGroup})} options={BG}/>
         <Field label="Next transfusion date" type="date" value={f.nextTransfusion} onChange={v=>setF({...f,nextTransfusion:v})}/>
         <Field label="Units required" type="number" value={f.units} onChange={v=>setF({...f,units:Number(v)})}/>
-        <div className="field full"><label>Support notes</label><textarea value={f.notes||''} onChange={e=>setF({...f,notes:e.target.value})} placeholder="Recurring transfusion / support notes..."/></div>
+        <div className="field full"><label>{tr('Support notes')}</label><textarea value={f.notes||''} onChange={e=>setF({...f,notes:e.target.value})} placeholder={tr('Recurring transfusion / support notes...')}/></div>
 
-        <button className="primary submit" type="submit">Save patient requirement & notify donors <Bell size={18}/></button>
+        <button className="primary submit" type="submit">{tr('Save patient requirement & notify donors')} <Bell size={18}/></button>
       </form>
-      <div><div className="section-mini"><span>STORED REQUIREMENTS</span><h2>Centre registry</h2><p>Records remain available after refresh because they are stored in the backend database.</p></div><div className="case-list">{cases.map(c=><div className="case-card" key={c.id}><div className="blood-chip">{c.bloodGroup}</div><div><strong>{c.patientName || 'Patient'} • {c.centre}</strong><span>Reference {c.patientRef}{c.contact ? ` • ${c.contact}` : ''}</span><small>{c.patientAge ? `${c.patientAge} yrs • ` : ''}Next transfusion • {c.nextTransfusion || 'Date pending'} • {c.units} unit{c.units!==1?'s':''}</small></div><span className={c.verified?'verified':'pending'}>{c.verified?'Verified':'Pending'}</span></div>)}</div></div>
+      <div><div className="section-mini"><span>{tr('STORED REQUIREMENTS')}</span><h2>{tr('Centre registry')}</h2><p>{tr('Records remain available after refresh because they are stored in the backend database.')}</p></div><div className="case-list">{cases.map(c=><div className="case-card" key={c.id}><div className="blood-chip">{c.bloodGroup}</div><div><strong>{c.patientName || tr('Patient')} • {c.centre}</strong><span>{tr('Reference')} {c.patientRef}{c.contact ? ` • ${c.contact}` : ''}</span><small>{c.patientAge ? `${c.patientAge} ${tr('yrs')} • ` : ''}{tr('Next transfusion')} • {c.nextTransfusion || tr('Date pending')} • {c.units} {tr('unit')}{c.units!==1?tr('s'):''}</small></div><span className={c.verified?'verified':'pending'}>{c.verified?tr('Verified'):tr('Pending')}</span></div>)}</div></div>
     </div>
-    <div className="thal-alert-card"><div><span className="preview-label"><Bell size={14}/> DONOR SUPPORT ALERT</span><h3>Available donors can receive a Thalassemia support notification</h3><p>Blood Bridge matches the stored blood group with donors marked <b>Available</b> and opted into Thalassemia alerts. The backend records each delivered alert.</p></div><div className="thal-alert-message"><strong>🩸 THALASSEMIA SUPPORT REQUEST</strong><span>Centre: Your saved centre</span><span>Blood group: Selected group</span><span>Next transfusion: Saved date</span><span>Units: Saved requirement</span></div></div>
+    <div className="thal-alert-card"><div><span className="preview-label"><Bell size={14}/> {tr('DONOR SUPPORT ALERT')}</span><h3>{tr('Available donors can receive a Thalassemia support notification')}</h3><p>{tr('Blood Bridge matches the stored blood group with donors marked Available and opted into Thalassemia alerts. The backend records each delivered alert.')}</p></div><div className="thal-alert-message"><strong>🩸 {tr('THALASSEMIA SUPPORT REQUEST')}</strong><span>{tr('Centre')}: {tr('Your saved centre')}</span><span>{tr('Blood group')}: {tr('Selected group')}</span><span>{tr('Next transfusion')}: {tr('Saved date')}</span><span>{tr('Units')}: {tr('Saved requirement')}</span></div></div>
     
   </motion.div>
 }
@@ -564,10 +585,10 @@ function PartnerCard({icon,title,items}:{icon:React.ReactNode;title:string;items
 function AdminPage({donors,requests,cases,donations,onBack}:{donors:Donor[];requests:BloodRequest[];cases:ThalassemiaCase[];donations:Donation[];onBack:()=>void}){return <motion.div className="page" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}><section className="module-hero"><div><span className="eyebrow">ADMIN CONSOLE</span><h1>See the network without exposing unnecessary detail.</h1><p>A production admin would add authentication, partner verification, audit logs and access controls. This prototype shows the operational structure.</p></div><div className="module-stat"><Activity/><strong>LIVE</strong><span>prototype workspace</span></div></section><div className="admin-stats"><AdminStat icon={<Users/>} value={donors.length} label="Donor profiles"/><AdminStat icon={<CircleAlert/>} value={requests.length} label="Blood requests"/><AdminStat icon={<Heart/>} value={cases.length} label="Thalassemia records"/><AdminStat icon={<ClipboardList/>} value={donations.length} label="Donation records"/></div><div className="card admin-table"><div className="card-title"><div><span>RECENT ACTIVITY</span><h2>Operational records</h2></div><Search/></div>{requests.map(r=><div className="admin-row" key={r.id}><span className="status-dot"/><div><strong>{r.bloodGroup} request • {r.hospital}</strong><span>{r.units} unit(s) • {r.phone}</span></div><small>{r.status}</small></div>)}{cases.map(c=><div className="admin-row" key={c.id}><span className="status-dot purple"/><div><strong>{c.bloodGroup} transfusion • {c.centre}</strong><span>Reference {c.patientRef} • {c.units} unit(s)</span></div><small>{c.verified?'VERIFIED':'PENDING'}</small></div>)}</div></motion.div>}
 function AdminStat({icon,value,label}:{icon:React.ReactNode;value:number|string;label:string}){return <div className="admin-stat"><span>{icon}</span><strong>{value}</strong><small>{label}</small></div>}
 
-function FormPage({title,subtitle,onBack,children}:{title:string;subtitle:string;onBack:()=>void;children:React.ReactNode}){return <motion.div className="page form-page" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0}}><div className="form-heading"><span className="eyebrow">BLOOD BRIDGE</span><h1>{title}</h1><p>{subtitle}</p></div><div className="form-card card">{children}</div></motion.div>}
-function Field({label,value,onChange,type='text',placeholder=''}:{label:string;value:any;onChange:(v:string)=>void;type?:string;placeholder?:string}){return <div className="field"><label>{label}</label><input type={type} value={value} placeholder={placeholder} onChange={e=>onChange(e.target.value)}/></div>}
-function Select({label,value,onChange,options}:{label:string;value:string;onChange:(v:string)=>void;options:string[]}){return <div className="field"><label>{label}</label><select value={value} onChange={e=>onChange(e.target.value)}>{options.map(x=><option key={x}>{x}</option>)}</select></div>}
-function Toggle({label,checked,onChange}:{label:string;checked:boolean;onChange:(v:boolean)=>void}){return <label className="toggle-row"><span>{label}</span><button type="button" className={checked?'toggle on':'toggle'} onClick={()=>onChange(!checked)}><span/></button></label>}
+function FormPage({title,subtitle,onBack,children}:{title:string;subtitle:string;onBack:()=>void;children:React.ReactNode}){const tr=useTranslate();return <motion.div className="page form-page" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0}}><div className="form-heading"><span className="eyebrow">BLOOD BRIDGE</span><h1>{tr(title)}</h1><p>{tr(subtitle)}</p></div><div className="form-card card">{children}</div></motion.div>}
+function Field({label,value,onChange,type='text',placeholder=''}:{label:string;value:any;onChange:(v:string)=>void;type?:string;placeholder?:string}){const tr=useTranslate();return <div className="field"><label>{tr(label)}</label><input type={type} value={value} placeholder={tr(placeholder)} onChange={e=>onChange(e.target.value)}/></div>}
+function Select({label,value,onChange,options}:{label:string;value:string;onChange:(v:string)=>void;options:string[]}){const tr=useTranslate();return <div className="field"><label>{tr(label)}</label><select value={value} onChange={e=>onChange(e.target.value)}>{options.map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></div>}
+function Toggle({label,checked,onChange}:{label:string;checked:boolean;onChange:(v:boolean)=>void}){const tr=useTranslate();return <label className="toggle-row"><span>{tr(label)}</span><button type="button" className={checked?'toggle on':'toggle'} onClick={()=>onChange(!checked)}><span/></button></label>}
 function BroadcastPreview({req,donors,onClose}:{req:BloodRequest;donors:Donor[];onClose:()=>void}){
   const matches=donors.filter(d=>d.bloodGroup===req.bloodGroup&&d.emergencyAlerts&&d.availability!=='Unavailable');
   const sms=`🚨 URGENT BLOOD REQUEST | ${req.bloodGroup} | Requester: ${req.requesterName} | Hospital: ${req.hospital} | Patient: ${req.patientName} (${req.patientAge}) | Condition: ${req.condition} | ${req.units} unit${req.units!==1?'s':''} required | Contact: ${req.phone} | ${req.description}`;
