@@ -38,9 +38,22 @@ h1,h2,h3,.brand{font-family:"Space Grotesk","Plus Jakarta Sans",sans-serif}
 .day.chosen{background:var(--red);color:#fff;border-color:var(--red)}
 .day.chosen .daystatus{color:#fff}
 
+
+.top-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.topbtn{padding:10px 13px;font-size:12px;white-space:nowrap}
+.modal-overlay{position:fixed;inset:0;background:rgba(36,15,23,.62);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal-overlay.open{display:flex}.app-modal{width:min(850px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:21px;box-shadow:0 25px 80px #280c1840}
+.app-modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;padding:20px 23px;border-bottom:1px solid var(--line)}
+.app-modal-head h2{margin:0;font-size:23px}.app-modal-head p{margin:6px 0 0;color:var(--muted);font-size:12px}
+.app-modal-body{padding:20px 23px}.modal-close{border:1px solid var(--line);background:var(--pink);color:var(--deep);border-radius:10px;padding:6px 12px;font-size:21px}
+.requirement-list{display:grid;gap:11px}.requirement-card{border:1px solid var(--line);border-radius:14px;padding:14px;background:#fffdfd;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.requirement-card h4{margin:0 0 5px;font-size:14px}.requirement-card p{margin:4px 0;color:var(--muted);font-size:12px;line-height:1.5}
+.req-status{display:inline-block;border-radius:99px;padding:5px 8px;background:#fff1d4;color:var(--amber);font-size:10px;font-weight:850}
+.req-status.fulfilled{background:#e8f7ee;color:var(--green)}
+#transfusionModalSlot .panel{box-shadow:none;border:0;padding:0;margin:0}
+@media(max-width:680px){.top{align-items:flex-start;gap:10px}.top-actions{justify-content:flex-end}.topbtn{font-size:10px;padding:9px}.app-modal-body{padding:16px}.requirement-card{flex-direction:column}}
 </style></head>
 <body>
-<header class="top"><div class="brand"><div class="logo">♥</div><div>Blood Bridge<small>Thalassemia Care Portal</small></div></div><span class="pill">● Care registry prototype</span></header>
+<header class="top"><div class="brand"><div class="logo">♥</div><div>Blood Bridge<small>Thalassemia Care Portal</small></div></div><div class="top-actions"><button class="btn topbtn" type="button" onclick="openRequirementForm()">＋ Transfusion Requirement</button><button class="btn light topbtn" type="button" onclick="openPatientRecords()">▤ Patient Records</button></div></header>
 <main class="wrap">
 <section id="homeView">
  <div class="hero"><div class="eyebrow">Consistent care · Clear schedules · Better support</div><h1>Thalassemia Patients <span>Regular Blood Transfusion</span> Support System</h1><p>A dedicated care portal to keep every patient's transfusion history, upcoming appointments and reminders organised. Select a patient below to open their personal care calendar.</p><div class="hero-foot"><button class="btn" onclick="addPatient()">＋ Register patient</button><span class="muted">One patient · One timeline · One clear schedule</span></div></div>
@@ -52,7 +65,7 @@ h1,h2,h3,.brand{font-family:"Space Grotesk","Plus Jakarta Sans",sans-serif}
  <button class="back" onclick="goHome()">← All patients</button>
  <div class="profile" id="profile"></div>
  <div id="calendarPanel" class="panel" style="display:none;margin-top:17px"><div class="panelhead"><div><div class="eyebrow">Personal schedule</div><h3 style="margin-top:5px">Transfusion calendar</h3></div><div class="monthcontrols"><button class="iconbtn" onclick="changeMonth(-1)">‹</button><div class="month" id="month"></div><button class="iconbtn" onclick="changeMonth(1)">›</button></div></div><div class="calendar" id="calendar"></div><div class="legend"><span><i class="dot" style="background:#168253"></i>Completed</span><span><i class="dot" style="background:#946200"></i>Scheduled</span><span>Choose a date for details</span></div><div class="dayinfo" id="dayInfo"></div></div>
- <section class="panel" style="margin-top:17px"><div class="eyebrow">Doctor / authorised care team</div><h3 style="margin:6px 0 18px">Update transfusion record</h3><div class="notice" id="notice"></div><form id="eventForm"><div class="formgrid">
+ <section class="panel" id="transfusionUpdatePanel" style="margin-top:17px"><div class="eyebrow">Doctor / authorised care team</div><h3 style="margin:6px 0 18px">Update transfusion record</h3><div class="notice" id="notice"></div><form id="eventForm"><div class="formgrid">
  <div class="field"><label for="date">Transfusion date *</label><input type="date" id="date" required></div>
  <div class="field"><label for="status">Status *</label><select id="status"><option>Scheduled</option><option>Completed</option><option>Cancelled</option></select></div>
  <div class="field"><label for="units">Units planned / given</label><input type="number" id="units" min="1" max="20" value="1"></div>
@@ -63,7 +76,27 @@ h1,h2,h3,.brand{font-family:"Space Grotesk","Plus Jakarta Sans",sans-serif}
 <div class="foot">BLOOD BRIDGE · THALASSEMIA CARE<br>Demo uses this browser's local storage only. Real patient use requires secure sign-in, access permissions, encrypted backend storage and verified notification delivery.</div>
 </main>
 
-<div class="reg-overlay" id="patientRegOverlay" role="dialog" aria-modal="true" aria-labelledby="patientRegTitle">
+
+<div class="modal-overlay" id="transfusionModal" role="dialog" aria-modal="true" aria-labelledby="transfusionModalTitle">
+ <div class="app-modal"><div class="app-modal-head"><div><h2 id="transfusionModalTitle">Transfusion Requirement</h2><p>Enter a demo requirement and save it to Patient Records on this browser.</p></div><button class="modal-close" onclick="closeAppModal('transfusionModal')" aria-label="Close">×</button></div><div class="app-modal-body" id="transfusionModalSlot"></div></div>
+</div>
+<div class="modal-overlay" id="requirementFormModal" role="dialog" aria-modal="true" aria-labelledby="requirementFormTitle">
+ <div class="app-modal"><div class="app-modal-head"><div><h2 id="requirementFormTitle">Add transfusion requirement</h2><p>UI demo only — do not enter real patient or medical information.</p></div><button class="modal-close" onclick="closeAppModal('requirementFormModal')" aria-label="Close">×</button></div>
+ <form class="app-modal-body" id="requirementForm"><div class="reg-grid">
+  <div class="reg-field"><label for="reqPatient">Patient name *</label><input id="reqPatient" required placeholder="Demo patient name"></div>
+  <div class="reg-field"><label for="reqBlood">Blood group *</label><select id="reqBlood" required><option value="">Select blood group</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div>
+  <div class="reg-field"><label for="reqDate">Required date *</label><input id="reqDate" type="date" required></div>
+  <div class="reg-field"><label for="reqUnits">Units required *</label><input id="reqUnits" type="number" min="1" max="20" value="1" required></div>
+  <div class="reg-field"><label for="reqHospital">Hospital / care centre *</label><input id="reqHospital" required placeholder="Demo hospital"></div>
+  <div class="reg-field"><label for="reqPriority">Requirement status</label><select id="reqPriority"><option>Pending</option><option>In progress</option><option>Fulfilled</option></select></div>
+  <div class="reg-field full"><label for="reqNotes">Additional note</label><textarea id="reqNotes" placeholder="Optional demo note"></textarea></div>
+ </div><div class="reg-actions"><button class="btn light" type="button" onclick="closeAppModal('requirementFormModal')">Cancel</button><button class="btn" type="submit">Save requirement</button></div></form></div>
+</div>
+<div class="modal-overlay" id="patientRecordsModal" role="dialog" aria-modal="true" aria-labelledby="patientRecordsTitle">
+ <div class="app-modal"><div class="app-modal-head"><div><h2 id="patientRecordsTitle">Patient Records</h2><p>Saved transfusion requirements in this browser's local demo storage.</p></div><button class="modal-close" onclick="closeAppModal('patientRecordsModal')" aria-label="Close">×</button></div>
+ <div class="app-modal-body"><input class="search" style="width:100%;margin-bottom:14px" id="recordSearch" placeholder="Search patient, blood group or hospital…" oninput="renderRequirements()"><div class="requirement-list" id="requirementRecords"></div></div></div>
+</div>
+\n<div class="reg-overlay" id="patientRegOverlay" role="dialog" aria-modal="true" aria-labelledby="patientRegTitle">
  <div class="reg-modal">
   <div class="reg-head"><div><h2 id="patientRegTitle">Register patient</h2><p>Fill in the patient details below. Fields marked * are required.</p></div><button class="reg-close" type="button" onclick="closePatientForm()" aria-label="Close">×</button></div>
   <form class="reg-form" id="patientRegistrationForm">
@@ -146,5 +179,19 @@ $('patientRegistrationForm').addEventListener('submit',e=>{
 });
 function removePatient(){let p=current();if(!p||!confirm('Remove this patient and all their demo records from this browser?'))return;people=people.filter(x=>x.id!==p.id);active=null;localStorage.setItem('bb_care_portal',JSON.stringify(people));goHome()}
 function deleteEvent(id){let p=current();if(!p||!confirm('Delete this transfusion event?'))return;p.events=p.events.filter(e=>e.id!==id);persist()}
-if(!localStorage.getItem('bb_care_portal'))localStorage.setItem('bb_care_portal',JSON.stringify(people));renderPatients();
+
+let requirements=[];try{requirements=JSON.parse(localStorage.getItem('bb_transfusion_requirements'))||[]}catch(e){requirements=[]}
+function saveRequirements(){localStorage.setItem('bb_transfusion_requirements',JSON.stringify(requirements))}
+function openAppModal(id){$(id).classList.add('open');document.body.style.overflow='hidden'}
+function closeAppModal(id){$(id).classList.remove('open');if(!document.querySelector('.modal-overlay.open,.reg-overlay.open'))document.body.style.overflow=''}
+function openRequirementForm(){$('requirementForm').reset();$('reqDate').value=iso(today);$('reqUnits').value=1;openAppModal('requirementFormModal')}
+function openPatientRecords(){renderRequirements();openAppModal('patientRecordsModal')}
+function renderRequirements(){const q=($('recordSearch')?.value||'').toLowerCase();const list=requirements.filter(r=>[r.patient,r.blood,r.hospital,r.status].join(' ').toLowerCase().includes(q));$('requirementRecords').innerHTML=list.length?list.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(r=>`<article class="requirement-card"><div><h4>${esc(r.patient)} · ${esc(r.blood)}</h4><p><b>Required:</b> ${fmt(r.date)} · ${esc(r.units)} unit(s)</p><p><b>Hospital:</b> ${esc(r.hospital)}</p>${r.notes?`<p>${esc(r.notes)}</p>`:''}<span class="req-status ${r.status==='Fulfilled'?'fulfilled':''}">${esc(r.status)}</span></div><div class="actions"><button class="btn light" type="button" onclick="updateRequirementStatus('${r.id}')">Update status</button><button class="delete" type="button" title="Delete demo record" onclick="deleteRequirement('${r.id}')">×</button></div></article>`).join(''):'<div class="empty">No saved requirements yet. Use “Transfusion Requirement” to add a demo record.</div>'}
+function updateRequirementStatus(id){const r=requirements.find(x=>x.id===id);if(!r)return;const choices=['Pending','In progress','Fulfilled'];r.status=choices[(choices.indexOf(r.status)+1)%choices.length];saveRequirements();renderRequirements()}
+function deleteRequirement(id){requirements=requirements.filter(x=>x.id!==id);saveRequirements();renderRequirements()}
+$('requirementForm').addEventListener('submit',e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;requirements.push({id:'REQ-'+Date.now(),patient:$('reqPatient').value.trim(),blood:$('reqBlood').value,date:$('reqDate').value,units:Number($('reqUnits').value),hospital:$('reqHospital').value.trim(),status:$('reqPriority').value,notes:$('reqNotes').value.trim()});saveRequirements();closeAppModal('requirementFormModal');openPatientRecords()});
+document.querySelectorAll('.modal-overlay').forEach(el=>el.addEventListener('click',e=>{if(e.target===el)closeAppModal(el.id)}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.modal-overlay.open').forEach(el=>closeAppModal(el.id))}});
+const updatePanel=$('transfusionUpdatePanel');if(updatePanel){$('transfusionModalSlot').appendChild(updatePanel);updatePanel.style.marginTop='0'}
+\nif(!localStorage.getItem('bb_care_portal'))localStorage.setItem('bb_care_portal',JSON.stringify(people));renderPatients();
 </script></body></html>
